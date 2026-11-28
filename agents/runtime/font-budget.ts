@@ -5,10 +5,10 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 /** Total des fontes WOFF2 du bundle, gzip compris. */
-const FONT_BUDGET_GZIP_BYTES = 180 * 1024;
+const FONT_BUDGET_GZIP_BYTES = 165 * 1024;
 
 /** Plafond par fichier : un TTF complet (~90 Ko gzip) ne peut pas passer. */
-const FONT_MAX_GZIP_BYTES = 40 * 1024;
+const FONT_MAX_GZIP_BYTES = 34 * 1024;
 
 interface FontSize {
   name: string;
