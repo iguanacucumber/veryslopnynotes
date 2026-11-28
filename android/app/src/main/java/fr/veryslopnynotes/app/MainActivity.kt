@@ -224,12 +224,7 @@ class MainActivity : ComponentActivity() {
     private fun routePath(intent: Intent?): String? {
         val data = intent?.data ?: return null
         if (data.scheme != "veryslopnynotes") return null
-        val path = when (val host = data.host) {
-            null -> return null
-            "index" -> "/"
-            else -> "/$host"
-        }
-        return path.takeIf { it in WEB_ROUTES }
+        return deepLinkRoute(data.host, BuildConfig.DEBUG)
     }
 
     override fun onNewIntent(intent: Intent) {

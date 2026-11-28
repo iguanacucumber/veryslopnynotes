@@ -54,3 +54,18 @@ fun routePathFromUrl(url: String?): String? {
 
 /** Un chemin hors contrat n'est pas une route : REFUSÉ, jamais servi tel quel. */
 fun routePathFromState(path: String?): String? = path?.takeIf { isServedRoute(it) }
+
+/**
+ * Route d'un deep link `veryslopnynotes://<hôte>`. Refusée hors debug : sans
+ * filtre en release, une intention EXPLICITE vers MainActivity pourrait sinon
+ * naviguer l'app publiée. `null` = hôte inconnu ou build release.
+ */
+fun deepLinkRoute(host: String?, debug: Boolean): String? {
+    if (!debug) return null
+    val path = when (host) {
+        null, "" -> return null
+        "index" -> HOME_ROUTE
+        else -> "/$host"
+    }
+    return path.takeIf { it in WEB_ROUTES }
+}

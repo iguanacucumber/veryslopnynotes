@@ -260,6 +260,18 @@ interface Cleartext {
   wildcardHosts: string[];
 }
 
+/** Contenu d'une ressource `@xml/<nom>`, le variant écrasant le main. */
+function xmlResource(reference: string, variant: Variant): string {
+  const name = /^@xml\/([\w.-]+)$/.exec(reference)?.[1];
+  if (!name) throw new Error(`${variant} : référence XML illisible « ${reference} »`);
+  const path = [
+    join(APP, `src/${variant}/res/xml/${name}.xml`),
+    join(APP, `src/main/res/xml/${name}.xml`),
+  ].find(existsSync);
+  if (!path) throw new Error(`${variant} : res/xml/${name}.xml introuvable`);
+  return withoutComments(readFileSync(path, "utf8"));
+}
+
 function cleartextConfig(profile: Profile): Cleartext {
   const reference = profile.manifest.application.get("android:networkSecurityConfig");
   const name = reference ? /^@xml\/([\w.-]+)$/.exec(reference)?.[1] : undefined;
@@ -317,6 +329,58 @@ describe("manifeste Android fusionné (#900)", () => {
         expect(unguarded).toEqual([]);
       });
 
+      test("chaque composant hors MainActivity déclare son export", () => {
+        // Un export implicite dépend du targetSdk et de l'AAR : le rendre
+        // explicite fige la surface. Un composant exporté ne peut l'être que
+        // derrière une permission système (jamais une permission normale).
+        const SYSTEM_ONLY = new Set([
+          "android.permission.BIND_JOB_SERVICE",
+          "android.permission.DUMP",
+        ]);
+        const offenders = current.manifest.components
+          .filter((component) => component.name !== MAIN_ACTIVITY)
+          .filter((component) => {
+            const exported = component.attrs.get("android:exported");
+            if (exported === "false") return false;
+            return !(
+              exported === "true" &&
+              SYSTEM_ONLY.has(component.attrs.get("android:permission") ?? "")
+            );
+          })
+          .map((component) => `${component.kind}:${component.name}`);
+        expect(offenders).toEqual([]);
+      });
+
+      test("la sauvegarde reste fermée sur toutes les versions d'Android", () => {
+        const application = current.manifest.application;
+        expect(application.get("android:allowBackup")).toBe("false");
+        // dataExtractionRules ne couvre que l'API 31+ : sans cette barrière,
+        // une API 26–30 sauvegarderait `filesDir/offline/` en clair.
+        expect(application.get("android:fullBackupContent")).toBe("false");
+        const rules = xmlResource("@xml/data_extraction_rules", current.variant);
+        for (const section of ["cloud-backup", "device-transfer"]) {
+          const body =
+            new RegExp(`<${section}\\b[^>]*>([\\s\\S]*?)</${section}>`).exec(rules)?.[1] ?? "";
+          for (const domain of [
+            "root",
+            "file",
+            "database",
+            "sharedpref",
+            "external",
+            "device_root",
+            "device_file",
+            "device_database",
+            "device_sharedpref",
+          ]) {
+            expect({ section, domain, excluded: body.includes(`domain="${domain}"`) }).toEqual({
+              section,
+              domain,
+              excluded: true,
+            });
+          }
+        }
+      });
+
       test("deep links : schéma privé en debug, rien en release", () => {
         const filters = intentFilters(current.raw);
         const browsable = filters.filter((filter) =>
@@ -345,7 +409,29 @@ describe("manifeste Android fusionné (#900)", () => {
         );
         expect(provider).toBeDefined();
         expect(provider!.attrs.get("android:exported")).toBe("false");
+        expect(provider!.attrs.get("android:grantUriPermissions")).toBe("true");
         expect(provider!.attrs.get("android:authorities")).toBe(`${APPLICATION_ID}.fileprovider`);
+      });
+
+      test("le FileProvider ne sert que les trois sous-dossiers du cache", () => {
+        // Un `root-path`, `files-path` ou `external-path` exposerait bien plus
+        // que les fichiers préparés pour un ouvreur ou un partage.
+        const paths = xmlResource("@xml/file_paths", current.variant);
+        const tags = [...paths.matchAll(/<(\w[\w-]*)\b([^>]*?)\/>/g)].map((match) => ({
+          name: match[1]!,
+          attrs: attrsOf(match[2] ?? ""),
+        }));
+        expect(tags.map((tag) => tag.name)).toEqual(["cache-path", "cache-path", "cache-path"]);
+        expect(tags.map((tag) => tag.attrs.get("name"))).toEqual([
+          "attachments",
+          "exports",
+          "photos",
+        ]);
+        expect(tags.map((tag) => tag.attrs.get("path"))).toEqual([
+          "attachments/",
+          "exports/",
+          "photos/",
+        ]);
       });
 
       test("aucune permission dangereuse hors ensemble documenté", () => {
@@ -372,6 +458,39 @@ describe("manifeste Android fusionné (#900)", () => {
       });
     });
   }
+
+  test("les permissions dangereuses ont un appelant dans le code", () => {
+    // Une permission déclarée mais jamais demandée est une surface morte :
+    // CAMERA (scan QR et photo) et ACCESS_LOCAL_NETWORK (serveur LAN) sont
+    // les deux seules permissions dangereuses du manifeste fusionné.
+    const app = join(APP, "src/main/java/fr/veryslopnynotes/app");
+    expect(readFileSync(join(app, "PhotoCapture.kt"), "utf8")).toContain(
+      "Manifest.permission.CAMERA",
+    );
+    expect(readFileSync(join(app, "VsnBridge.kt"), "utf8")).toContain(
+      "Manifest.permission.ACCESS_LOCAL_NETWORK",
+    );
+  });
+
+  test("la release ne porte ni `debuggable` ni `testOnly`", () => {
+    // Le manifeste fusionné release est la seule preuve : un attribut injecté
+    // par un variant ou un outil doit être vu ici, pas dans les sources.
+    const release = PROFILES.find((current) => current.variant === "release")!;
+    expect(release.manifest.application.get("android:debuggable") ?? "false").toBe("false");
+    expect(release.manifest.application.get("android:testOnly") ?? "false").toBe("false");
+  });
+
+  test("le deep link est refusé hors debug, même par intention explicite", () => {
+    // Une activité exportée reçoit aussi une intention explicite : l'absence
+    // de filtre VIEW en release ne suffit pas, la validation doit le dire.
+    // Le comportement pur de `deepLinkRoute` est rejoué par
+    // tests/unit/kotlin-web-route.test.ts.
+    const activity = readFileSync(
+      join(APP, "src/main/java/fr/veryslopnynotes/app/MainActivity.kt"),
+      "utf8",
+    );
+    expect(activity).toMatch(/deepLinkRoute\(data\.host, BuildConfig\.DEBUG\)/);
+  });
 
   test("le manifeste source ne demande que le réseau et le réseau local", () => {
     // Repli CI : une permission ajoutée à la main est refusée même sans sortie
