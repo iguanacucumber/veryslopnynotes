@@ -4,6 +4,20 @@ import { HashRouter } from "react-router-dom";
 import { App } from "./App";
 import { BackNavigation } from "./ui/BackNavigation";
 import { watchViewport } from "./lib/viewport";
+// Ordre de cascade du bundle unique : les feuilles d’écran restent en tête,
+// avant les règles de base. Les écrans sont chargés à la demande, pas leur CSS :
+// arrivé avec le chunk, il passerait après `app.css` et changerait les marges
+// et hauteurs que les captures verrouillent.
+import "./features/home/home.css";
+import "./features/timetable/timetable.css";
+import "./features/grades/grades.css";
+import "./features/tasks/tasks.css";
+import "./features/settings/settings.css";
+import "./features/help/help.css";
+import "./features/legal/legal.css";
+import "./features/messages/messages.css";
+import "./features/course-notes/course-notes.css";
+import "./features/teacher/teacher.css";
 import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/ai.css";

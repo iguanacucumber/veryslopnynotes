@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import {
   NavLink,
   Outlet,
@@ -33,6 +33,7 @@ import {
 } from "./icons";
 import { useViewNavigate } from "./viewTransition";
 import { scrollDecision, scrollKey, type ScrollPosition } from "./scrollMemory";
+import { RouteFallback } from "./RouteFallback";
 
 interface RouteMeta {
   title: string;
@@ -296,7 +297,9 @@ export function Shell() {
             Certaines informations n’ont pas pu être lues : l’affichage est partiel.
           </p>
         ) : null}
-        <Outlet />
+        <Suspense fallback={<RouteFallback />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       <nav className="tabbar" aria-label="Navigation principale">

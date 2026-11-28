@@ -222,7 +222,7 @@ describe("écrans légaux (#847)", () => {
   test("les routes À propos et Licences sont branchées, visitées par le smoke et dans Réglages", () => {
     const app = source("web/src/App.tsx");
     for (const route of ["about", "licenses"]) {
-      expect(app).toContain(`import ${route[0]!.toUpperCase()}${route.slice(1)}Route from "./routes/${route}"`);
+      expect(app).toContain(`lazy(() => import("./routes/${route}"))`);
       expect(app).toContain(`<Route path="/${route}" element={<${route[0]!.toUpperCase()}${route.slice(1)}Route />} />`);
       expect(SMOKE_ROUTES.map(([, path]) => path)).toContain(`/${route}`);
       expect(source("web/src/ui/AppShell.tsx")).toContain(`"/${route}": {`);

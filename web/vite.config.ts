@@ -19,6 +19,11 @@ export default defineConfig(({ command }) => {
       emptyOutDir: true,
       target: "es2018",
       sourcemap: false,
+      // Une seule feuille : le CSS des routes garde l'ordre du graphe statique
+      // (les règles de base passent après les règles d'écran). Découpé par
+      // route, il arrivait après coup et renversait la cascade (marges des
+      // listes horizontales, hauteur des cartes).
+      cssCodeSplit: false,
       rollupOptions: {
         output: {
           // Fonction, pas objet : Rolldown (Vite 8) refuse l'objet manuel.
