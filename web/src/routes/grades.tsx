@@ -31,6 +31,13 @@ export default function GradesRoute() {
           : null
       : null);
 
+  // Une reprise doit aussi retenter la liste des périodes : sans elle, le
+  // sélecteur resterait vide même après des notes lues.
+  const refreshAll = () => {
+    gradesResource.refresh();
+    periodsResource.refresh();
+  };
+
   return (
     <GradesScreen
       payload={gradesResource.payload}
@@ -46,7 +53,8 @@ export default function GradesRoute() {
       dark={dark}
       onAlgorithm={setAlgorithm}
       onPeriod={setPeriodId}
-      onRefresh={gradesResource.refresh}
+      onRefresh={refreshAll}
+      onRefreshPeriods={periodsResource.refresh}
     />
   );
 }

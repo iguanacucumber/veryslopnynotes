@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useResource } from "../ui/AppContext";
-import { Card, EmptyState, ErrorBox, Loading, Page, PageHeading, StaleBadge } from "../ui/components";
+import { CacheNotice, Card, EmptyState, ErrorBox, Loading, Page, PageHeading, StaleBadge } from "../ui/components";
 import { IconFood } from "../ui/icons";
 import { useNow } from "../lib/useNow";
 import {
@@ -67,20 +67,12 @@ export default function CanteenRoute() {
         }
       />
 
-      {error && days.length > 0 && (resource.cause === null || resource.cause === "other") ? (
-        <p className="tiny" role="status" style={{ margin: 0, color: "var(--danger-ink)" }}>
-          {error}
-        </p>
-      ) : null}
+      {error && days.length > 0 ? <CacheNotice message={error} /> : null}
 
       {days.length === 0 && resource.loading ? <Loading label="Chargement des menus…" /> : null}
 
       {days.length === 0 && !resource.loading && error ? (
-        <ErrorBox message={error}>
-          <button type="button" className="btn btn--small" onClick={resource.refresh}>
-            Réessayer
-          </button>
-        </ErrorBox>
+        <ErrorBox message={error} onRetry={resource.refresh} />
       ) : null}
 
       {days.length === 0 && !resource.loading && !error ? (

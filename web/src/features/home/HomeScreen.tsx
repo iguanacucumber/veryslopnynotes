@@ -2,7 +2,7 @@ import { useMemo, useState, type ComponentType, type ReactElement } from "react"
 import { useViewNavigate as useNavigate } from "../../ui/viewTransition";
 import { subjectEmoji, subjectPalette } from "../../lib/subjectVisual";
 import { useApp, useResource } from "../../ui/AppContext";
-import { Card, EmptyState, ErrorBox, Loading, Page, StaleBadge } from "../../ui/components";
+import { CacheNotice, Card, EmptyState, ErrorBox, Loading, Page, StaleBadge } from "../../ui/components";
 import {
   IconArrowRightUp,
   IconCalendar,
@@ -349,20 +349,14 @@ export default function HomeScreen() {
       {(hasData || quietRows) && (stale || error) ? (
         <div className="home-status" role="status">
           <StaleBadge fetchedAt={oldest} cause={cause} now={now} onRetry={refreshAll} />
-          {error && cause === "other" ? (
-            <span className="tiny muted">Affichage du cache · {error}</span>
-          ) : null}
+          {error ? <CacheNotice message={error} /> : null}
         </div>
       ) : null}
 
       {loading ? <Loading label="Chargement de l’accueil…" /> : null}
 
       {!loading && !hasData && error ? (
-        <ErrorBox message={error}>
-          <button type="button" className="btn btn--small" onClick={refreshAll}>
-            Réessayer
-          </button>
-        </ErrorBox>
+        <ErrorBox message={error} onRetry={refreshAll} />
       ) : null}
 
       {!loading && !hasData && !error && !quietRows ? (

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { bridge } from "../bridge/client";
-import { BridgeCallError } from "../bridge/types";
 import {
   ConversationListScreen,
   NewDiscussionScreen,
@@ -33,7 +32,9 @@ import { ErrorBox, Loading } from "../ui/components";
 import { useApp } from "../ui/AppContext";
 import { useViewNavigate } from "../ui/viewTransition";
 import { failureCause, type FreshnessCause } from "../lib/freshness";
+import { readableError } from "../lib/resource";
 import { createSeq } from "../lib/seq";
+import { reportAuthLost } from "../lib/session";
 import "../features/messages/messages.css";
 
 type Mode = "list" | "thread" | "new";
@@ -43,9 +44,7 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 function reportable(error: unknown, notify: (message: string, kind?: "info" | "error") => void): void {
-  if (error instanceof BridgeCallError && error.code === "auth_required") {
-    window.dispatchEvent(new Event("vsn:auth"));
-  }
+  reportAuthLost(error);
   notify(errorMessage(error, "action impossible"), "error");
 }
 
@@ -125,12 +124,15 @@ export default function MessagesRoute() {
       setThreads(
         sortDiscussions(mergeEnrichedDiscussions(parsed, [...enrichedDates.current.values()])),
       );
-      // Un payload illisible n'est pas « aucune discussion » (I14) ; un échec
-      // non-session avec cache est signalé par le pont.
+      // Un payload illisible n'est pas « aucune discussion » (I14). La cause
+      // NATIVE (hors-ligne, réseau, refus) prime sur « illisible » : sinon un
+      // simple hors-ligne deviendrait une erreur de données.
       setError(
-        isMessagesPayloadReadable(result.payload)
-          ? (result.error ?? null)
-          : "Discussions illisibles : la donnée n’a pas pu être lue.",
+        readableError(
+          result.error,
+          isMessagesPayloadReadable(result.payload),
+          "Discussions illisibles : la donnée n’a pas pu être lue.",
+        ),
       );
       const reported = result.error ?? null;
       setStale(result.stale ?? Boolean(reported));
@@ -138,9 +140,7 @@ export default function MessagesRoute() {
       setCause(failureCause(reported, undefined, result.cause ?? null));
     } catch (e) {
       if (!threadsSeq.current.isCurrent(seq)) return;
-      if (e instanceof BridgeCallError && e.code === "auth_required") {
-        window.dispatchEvent(new Event("vsn:auth"));
-      }
+      reportAuthLost(e);
       const message = errorMessage(e, "messagerie indisponible");
       setError(message);
       setStale(true);
@@ -187,9 +187,7 @@ export default function MessagesRoute() {
       }
     } catch (e) {
       if (!threadSeq.current.isCurrent(seq)) return;
-      if (e instanceof BridgeCallError && e.code === "auth_required") {
-        window.dispatchEvent(new Event("vsn:auth"));
-      }
+      reportAuthLost(e);
       setThreadError(errorMessage(e, "fil indisponible"));
     } finally {
       if (threadSeq.current.isCurrent(seq)) setThreadLoading(false);
@@ -219,9 +217,7 @@ export default function MessagesRoute() {
       setThreadTotal(threadPageTotal(result.payload, older.length));
     } catch (e) {
       if (!olderSeq.current.isCurrent(seq)) return;
-      if (e instanceof BridgeCallError && e.code === "auth_required") {
-        window.dispatchEvent(new Event("vsn:auth"));
-      }
+      reportAuthLost(e);
       setThreadError(errorMessage(e, "fil indisponible"));
     } finally {
       if (olderSeq.current.isCurrent(seq)) setLoadingOlder(false);
@@ -259,9 +255,7 @@ export default function MessagesRoute() {
         }
       } catch (e) {
         for (const id of pending) enrichingIds.current.delete(id);
-        if (e instanceof BridgeCallError && e.code === "auth_required") {
-          window.dispatchEvent(new Event("vsn:auth"));
-        }
+        reportAuthLost(e);
       }
     })();
   }, []);
@@ -395,16 +389,17 @@ export default function MessagesRoute() {
     try {
       const result = await bridge.recipients();
       setRecipients(parseRecipients(result.payload));
-      // Un payload sans liste n'est pas « aucun destinataire » (I14).
+      // Un payload sans liste n'est pas « aucun destinataire » (I14). La
+      // cause native garde sa phrase (hors-ligne ≠ donnée illisible).
       setRecipientsError(
-        isRecipientsPayloadReadable(result.payload)
-          ? (result.error ?? null)
-          : "Destinataires illisibles : la donnée n’a pas pu être lue.",
+        readableError(
+          result.error,
+          isRecipientsPayloadReadable(result.payload),
+          "Destinataires illisibles : la donnée n’a pas pu être lue.",
+        ),
       );
     } catch (e) {
-      if (e instanceof BridgeCallError && e.code === "auth_required") {
-        window.dispatchEvent(new Event("vsn:auth"));
-      }
+      reportAuthLost(e);
       setRecipientsError(errorMessage(e, "destinataires indisponibles"));
     } finally {
       setRecipientsLoading(false);
@@ -460,12 +455,10 @@ export default function MessagesRoute() {
       return loading ? (
         <Loading label="Chargement de la discussion…" />
       ) : (
-        <ErrorBox message={error ?? "Discussion introuvable."}>
-          {error ? (
-            <button type="button" className="btn btn--small" onClick={() => void loadThreads()}>
-              Réessayer
-            </button>
-          ) : null}
+        <ErrorBox
+          message={error ?? "Discussion introuvable."}
+          onRetry={error ? () => void loadThreads() : undefined}
+        >
           <button type="button" className="btn btn--small" onClick={backToList}>
             Retour à la messagerie
           </button>

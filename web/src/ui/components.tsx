@@ -1,6 +1,7 @@
-import { useId, type CSSProperties, type ReactNode } from "react";
+import { useId, useRef, type CSSProperties, type ReactNode } from "react";
 import { freshnessLabel, type FreshnessCause } from "../lib/freshness";
 import { subjectColor, tint, weekStatusFr } from "../lib/format";
+import { createRetryGate } from "../lib/refresh";
 import { useNow } from "../lib/useNow";
 import { subjectEmoji } from "../lib/subjectVisual";
 import { IconChevronLeft, IconChevronRight, IconClose, IconSearch, IconWarning } from "./icons";
@@ -253,6 +254,38 @@ export function Loading({ label = "Chargement…" }: { label?: string }) {
   );
 }
 
+/** Le bouton peut disparaître avec son alerte : le focus va à `#main`, jamais
+ *  au `body`. `preventScroll` garde la position de lecture. */
+export function focusAfterRetry(doc: Document | null = typeof document === "undefined" ? null : document): void {
+  doc?.getElementById("main")?.focus({ preventScroll: true });
+}
+
+/** Un seul réessai par geste : double clic et double tap ne doublent pas la
+ *  lecture, et le focus ne retombe pas sur `body` quand l'alerte disparaît. */
+export function RetryButton({
+  onRetry,
+  label = "Réessayer",
+  busy = false,
+  className = "btn btn--small",
+}: {
+  onRetry: () => void;
+  label?: string;
+  busy?: boolean;
+  className?: string;
+}) {
+  const gate = useRef(createRetryGate());
+  const fire = () => {
+    if (!gate.current()) return;
+    onRetry();
+    focusAfterRetry();
+  };
+  return (
+    <button type="button" className={className} disabled={busy} aria-busy={busy} onClick={fire}>
+      {label}
+    </button>
+  );
+}
+
 /** État d'un cache : la cause quand elle est connue, puis l'âge RÉEL de la
  *  donnée. Le libellé « hors-ligne » n'apparaît plus pour un simple TTL
  *  dépassé : le réseau de l'appareil ne prouve pas que l'établissement a
@@ -281,20 +314,84 @@ export function StaleBadge({
     <>
       <span className="stale">{text}</span>
       {onRetry ? (
-        <button
-          type="button"
+        <RetryButton
+          onRetry={onRetry}
+          label="Actualiser"
           className="btn btn--ghost btn--small"
-          aria-label="Actualiser les données"
-          onClick={onRetry}
-        >
-          Actualiser
-        </button>
+        />
       ) : null}
     </>
   );
 }
 
-export function ErrorBox({ message, children }: { message: string; children?: ReactNode }) {
+/** Erreur LATÉRALE (une section manque, le reste est affiché) : le message
+ *  reste lisible et réessayable, sans le titre « impossible d'afficher ». */
+export function ErrorLine({
+  message,
+  onRetry,
+  busy = false,
+}: {
+  message: string;
+  onRetry?: () => void;
+  busy?: boolean;
+}) {
+  return (
+    <div className="row row--wrap" role="status">
+      <span className="tiny grow" style={{ color: "var(--danger-ink)" }}>
+        {message}
+      </span>
+      {onRetry ? (
+        <RetryButton
+          onRetry={onRetry}
+          label="Réessayer"
+          busy={busy}
+          className="btn btn--ghost btn--small"
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** Donnée périmée AFFICHÉE : une ligne d'état, jamais une alerte « impossible
+ *  d'afficher » qui contredirait ce qui est à l'écran. */
+export function CacheNotice({
+  message,
+  onRetry,
+  busy = false,
+}: {
+  message: string;
+  onRetry?: () => void;
+  busy?: boolean;
+}) {
+  return (
+    <div className="row row--wrap" role="status">
+      <span className="tiny muted grow">Affichage du cache · {message}</span>
+      {onRetry ? (
+        <RetryButton
+          onRetry={onRetry}
+          label="Actualiser"
+          busy={busy}
+          className="btn btn--ghost btn--small"
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export function ErrorBox({
+  message,
+  onRetry,
+  retryLabel = "Réessayer",
+  busy = false,
+  children,
+}: {
+  message: string;
+  /** Bouton de reprise standard ; le focus passe à `#main` après le geste. */
+  onRetry?: () => void;
+  retryLabel?: string;
+  busy?: boolean;
+  children?: ReactNode;
+}) {
   return (
     <div className="card card--danger" role="alert">
       <div className="row" style={{ alignItems: "flex-start" }}>
@@ -306,7 +403,12 @@ export function ErrorBox({ message, children }: { message: string; children?: Re
           <p className="t-body-m muted" style={{ margin: "4px 0 0" }}>
             {message}
           </p>
-          {children ? <div className="error-box__actions">{children}</div> : null}
+          {onRetry || children ? (
+            <div className="error-box__actions">
+              {onRetry ? <RetryButton onRetry={onRetry} label={retryLabel} busy={busy} /> : null}
+              {children}
+            </div>
+          ) : null}
         </div>
       </div>
     </div>

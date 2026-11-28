@@ -51,6 +51,18 @@ const PENDING: ResourceView = {
   loading: true,
 };
 
+/** Erreur d'une lecture qui a livré un payload : la cause NATIVE prime sur
+ *  « payload illisible ». Sinon un pont hors-ligne deviendrait « discussions
+ *  illisibles », et l'écran perdrait la seule phrase qui distingue les deux. */
+export function readableError(
+  reported: string | null | undefined,
+  readable: boolean,
+  fallback: string,
+): string | null {
+  if (reported) return reported;
+  return readable ? null : fallback;
+}
+
 /** Cache frais et non forcé : le natif rendrait la même donnée, la navigation
  *  ne relit pas. */
 export function canUseCached(

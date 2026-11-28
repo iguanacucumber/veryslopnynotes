@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { bridge } from "../bridge/client";
 import { useResource } from "../ui/AppContext";
-import { Card, EmptyState, ErrorBox, Loading, Page, Section, StaleBadge } from "../ui/components";
+import { CacheNotice, Card, EmptyState, ErrorBox, Loading, Page, Section, StaleBadge } from "../ui/components";
 import { IconNews } from "../ui/icons";
 import {
   NEWS_UNAVAILABLE,
@@ -146,20 +146,12 @@ export default function NewsRoute() {
       {resource.stale ? (
         <StaleBadge fetchedAt={resource.fetchedAt} cause={resource.cause} onRetry={resource.refresh} />
       ) : null}
-      {error && items.length > 0 ? (
-        <p className="tiny" role="status" style={{ margin: 0, color: "var(--danger-ink)" }}>
-          {error}
-        </p>
-      ) : null}
+      {error && items.length > 0 ? <CacheNotice message={error} /> : null}
 
       {items.length === 0 && resource.loading ? <Loading label="Chargement des actualités…" /> : null}
 
       {items.length === 0 && !resource.loading && error ? (
-        <ErrorBox message={error}>
-          <button type="button" className="btn btn--small" onClick={resource.refresh}>
-            Réessayer
-          </button>
-        </ErrorBox>
+        <ErrorBox message={error} onRetry={resource.refresh} />
       ) : null}
 
       {items.length === 0 && !resource.loading && !error ? (

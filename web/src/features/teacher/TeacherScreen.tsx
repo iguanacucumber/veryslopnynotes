@@ -284,11 +284,7 @@ export function TeacherView({
                 onScroll={onScroll}
               >
                 {loadError ? (
-                  <ErrorBox message={loadError}>
-                    <button type="button" className="btn btn--small" onClick={onReload}>
-                      Recharger
-                    </button>
-                  </ErrorBox>
+                  <ErrorBox message={loadError} onRetry={onReload} retryLabel="Recharger" />
                 ) : null}
                 {!threadLoaded ? (
                   <Loading label="Chargement de la discussion…" />

@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from "react";
 import { useResource } from "../ui/AppContext";
-import { Card, Divider, EmptyState, ErrorBox, Loading, Page, StaleBadge } from "../ui/components";
+import { CacheNotice, Card, Divider, EmptyState, ErrorBox, Loading, Page, StaleBadge } from "../ui/components";
 import { IconCheck, IconShield } from "../ui/icons";
 import {
   ALERTS_CLEAR_NOTE,
@@ -94,28 +94,21 @@ export default function AlertsRoute() {
         {ALERTS_HEURISTIC_NOTE}
       </p>
 
-      {error && layout !== "error" ? (
-        <p className="tiny" role="status" style={{ margin: 0, color: "var(--danger-ink)" }}>
-          {error}
-        </p>
-      ) : null}
-
       {resource.stale && layout !== "offline-empty" ? (
         <StaleBadge
+          fetchedAt={resource.fetchedAt}
           label="analyse en cache"
           cause={resource.cause}
           onRetry={resource.refresh}
         />
       ) : null}
 
+      {error && layout !== "error" ? <CacheNotice message={error} /> : null}
+
       {layout === "loading" ? <Loading label="Chargement des alertes…" /> : null}
 
       {layout === "error" ? (
-        <ErrorBox message={error ?? "Lecture des alertes indisponible."}>
-          <button type="button" className="btn btn--small" onClick={resource.refresh}>
-            Réessayer
-          </button>
-        </ErrorBox>
+        <ErrorBox message={error ?? "Lecture des alertes indisponible."} onRetry={resource.refresh} />
       ) : null}
 
       {layout === "offline-empty" ? (

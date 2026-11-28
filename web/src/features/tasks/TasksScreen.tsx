@@ -3,6 +3,7 @@ import { bridge } from "../../bridge/client";
 import { useApp, useResource } from "../../ui/AppContext";
 import { useViewNavigate } from "../../ui/viewTransition";
 import {
+  CacheNotice,
   EmptyState,
   ErrorBox,
   Loading,
@@ -226,11 +227,7 @@ function TasksWeek({ week, now }: { week: string; now: number }) {
   if (error && items.length === 0) {
     return (
       <Page>
-        <ErrorBox message={error}>
-          <button type="button" className="btn btn--small" onClick={resource.refresh}>
-            Réessayer
-          </button>
-        </ErrorBox>
+        <ErrorBox message={error} onRetry={resource.refresh} />
       </Page>
     );
   }
@@ -251,7 +248,7 @@ function TasksWeek({ week, now }: { week: string; now: number }) {
         </div>
       ) : null}
 
-      {error ? <ErrorBox message={error} /> : null}
+      {error ? <CacheNotice message={error} /> : null}
 
       <SearchField
         value={search}

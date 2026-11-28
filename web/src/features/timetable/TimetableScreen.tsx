@@ -4,6 +4,7 @@ import { frDateShort, frDay, isoDay, weeksBetween } from "../../lib/format";
 import { subjectPalette, type SubjectPalette } from "../../lib/subjectVisual";
 import { useApp, useResource } from "../../ui/AppContext";
 import {
+  CacheNotice,
   EmptyState,
   ErrorBox,
   Loading,
@@ -216,20 +217,14 @@ function WeekView({
               onRetry={resource.refresh}
             />
           ) : null}
-          {error && resource.cause === "other" ? (
-            <span className="tiny muted">Affichage du cache · {error}</span>
-          ) : null}
+          {error ? <CacheNotice message={error} /> : null}
         </div>
       ) : null}
 
       {resource.loading && !loaded ? <Loading label="Chargement de l’emploi du temps…" /> : null}
 
       {empty && error ? (
-        <ErrorBox message={error}>
-          <button type="button" className="btn btn--small" onClick={resource.refresh}>
-            Réessayer
-          </button>
-        </ErrorBox>
+        <ErrorBox message={error} onRetry={resource.refresh} />
       ) : null}
 
       {empty && !error ? (

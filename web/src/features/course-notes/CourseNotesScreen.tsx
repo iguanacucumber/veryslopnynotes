@@ -3,6 +3,7 @@ import { bridge } from "../../bridge/client";
 import type { LessonsSnapshot } from "../../bridge/types";
 import { useApp } from "../../ui/AppContext";
 import {
+  CacheNotice,
   Card,
   EmptyState,
   ErrorBox,
@@ -269,11 +270,7 @@ export function CourseNotesScreen() {
   if (error && snapshot === null) {
     return (
       <Page>
-        <ErrorBox message={error}>
-          <button type="button" className="btn btn--small" onClick={() => setReload((value) => value + 1)}>
-            Réessayer
-          </button>
-        </ErrorBox>
+        <ErrorBox message={error} onRetry={() => setReload((value) => value + 1)} />
       </Page>
     );
   }
@@ -340,7 +337,13 @@ export function CourseNotesScreen() {
         </details>
       </Card>
 
-      {error ? <ErrorBox message={error} /> : null}
+      {error ? (
+        <CacheNotice
+          message={error}
+          onRetry={() => setReload((value) => value + 1)}
+          busy={loading}
+        />
+      ) : null}
 
       {subjects.length === 0 ? (
         <EmptyState

@@ -138,11 +138,7 @@ export function ExercisesView({
         <Card>
           {proposal.loading ? <Loading label="Recherche des exercices…" /> : null}
           {!proposal.loading && proposal.error ? (
-            <ErrorBox message={proposal.error}>
-              <button type="button" className="btn btn--small" onClick={onPropose}>
-                Réessayer
-              </button>
-            </ErrorBox>
+            <ErrorBox message={proposal.error} onRetry={onPropose} busy={proposal.loading} />
           ) : null}
           {!proposal.loading && !proposal.error && !data ? (
             <EmptyState
@@ -306,11 +302,7 @@ export function ExercisesView({
                 </div>
               ) : null}
               {help.error ? (
-                <ErrorBox message={help.error.message}>
-                  <button type="button" className="btn btn--small" onClick={onRetry} disabled={help.loading}>
-                    Réessayer
-                  </button>
-                </ErrorBox>
+                <ErrorBox message={help.error.message} onRetry={onRetry} busy={help.loading} />
               ) : null}
             </div>
           ) : null}

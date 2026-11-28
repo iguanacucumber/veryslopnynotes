@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Link } from "react-router-dom";
 import type { FreshnessCause } from "../../lib/freshness";
-import { Card, EmptyState, ErrorBox, Loading, PageHeading, StaleBadge } from "../../ui/components";
+import { CacheNotice, Card, EmptyState, ErrorBox, Loading, PageHeading, StaleBadge } from "../../ui/components";
 import { IconCheck, IconShield, IconWarning } from "../../ui/icons";
 import {
   ATTENDANCE_UNAVAILABLE,
@@ -72,35 +72,17 @@ export function AttendanceScreen({
   if (loading && rows.length === 0) return <Loading label="Chargement de la vie scolaire…" />;
 
   if (error && rows.length === 0) {
-    return (
-      <ErrorBox message={error}>
-        <button type="button" className="btn btn--small" onClick={onRefresh}>
-          Réessayer
-        </button>
-      </ErrorBox>
-    );
+    return <ErrorBox message={error} onRetry={onRefresh} />;
   }
 
   // Payload absent ou illisible : on ne sait pas si l'établissement a publié
   // quelque chose (I14). L'état vide n'affirmerait que ce qu'on ignore.
   if (rows.length === 0 && payload === null) {
-    return (
-      <ErrorBox message={ATTENDANCE_UNAVAILABLE}>
-        <button type="button" className="btn btn--small" onClick={onRefresh}>
-          Réessayer
-        </button>
-      </ErrorBox>
-    );
+    return <ErrorBox message={ATTENDANCE_UNAVAILABLE} onRetry={onRefresh} />;
   }
 
   if (rows.length === 0 && !isAttendancePayloadReadable(payload)) {
-    return (
-      <ErrorBox message={ATTENDANCE_UNREADABLE}>
-        <button type="button" className="btn btn--small" onClick={onRefresh}>
-          Réessayer
-        </button>
-      </ErrorBox>
-    );
+    return <ErrorBox message={ATTENDANCE_UNREADABLE} onRetry={onRefresh} />;
   }
 
   return (
@@ -114,13 +96,7 @@ export function AttendanceScreen({
         }
       />
 
-      {error ? (
-        <ErrorBox message={error}>
-          <button type="button" className="btn btn--small" onClick={onRefresh}>
-            Réessayer
-          </button>
-        </ErrorBox>
-      ) : null}
+      {error ? <CacheNotice message={error} /> : null}
 
       {rows.length === 0 ? (
         <EmptyState
@@ -301,23 +277,11 @@ export function SanctionsScreen({
   const emptyContent = loading ? (
     <Loading label="Chargement des sanctions…" />
   ) : error ? (
-    <ErrorBox message={error}>
-      <button type="button" className="btn btn--small" onClick={onRefresh}>
-        Réessayer
-      </button>
-    </ErrorBox>
+    <ErrorBox message={error} onRetry={onRefresh} />
   ) : payload === null ? (
-    <ErrorBox message={PUNISHMENTS_UNAVAILABLE}>
-      <button type="button" className="btn btn--small" onClick={onRefresh}>
-        Réessayer
-      </button>
-    </ErrorBox>
+    <ErrorBox message={PUNISHMENTS_UNAVAILABLE} onRetry={onRefresh} />
   ) : !isPunishmentsPayloadReadable(payload) ? (
-    <ErrorBox message={PUNISHMENTS_UNREADABLE}>
-      <button type="button" className="btn btn--small" onClick={onRefresh}>
-        Réessayer
-      </button>
-    </ErrorBox>
+    <ErrorBox message={PUNISHMENTS_UNREADABLE} onRetry={onRefresh} />
   ) : (
     <EmptyState
       icon={<IconShield size={30} />}
@@ -345,13 +309,7 @@ export function SanctionsScreen({
         }
       />
 
-      {error && rows.length > 0 ? (
-        <ErrorBox message={error}>
-          <button type="button" className="btn btn--small" onClick={onRefresh}>
-            Réessayer
-          </button>
-        </ErrorBox>
-      ) : null}
+      {error && rows.length > 0 ? <CacheNotice message={error} /> : null}
 
       {rows.length === 0 ? (
         emptyContent
