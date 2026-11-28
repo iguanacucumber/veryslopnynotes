@@ -32,7 +32,7 @@ import {
   handleWebScrape,
 } from "./http-handlers";
 import { defaultReadiness } from "./http-readiness";
-import { discardBody, error, rateLimited } from "./http-request";
+import { discardBody, error, finalizeResponse, rateLimited, withSecurityHeaders } from "./http-request";
 
 export type { ScraperDeps };
 
@@ -48,6 +48,23 @@ export interface App {
 /** Le drain laisse finir un scrape de 30 s, avec une marge de 5 s. */
 export const DRAIN_TIMEOUT_MS = 35_000;
 
+/**
+ * Inactivité du TRANSPORT : strictement au-dessus du scrape (30 s) et du
+ * drain (35 s), sinon Bun peut couper la connexion avant que le 504/la fin de
+ * scrape ne parte. Un keep-alive mort est fermé au bout d'une minute.
+ */
+export const SERVER_IDLE_TIMEOUT_SECONDS = 60;
+
+/**
+ * Exception qui échappe au handler : 500 typé, jamais un 413 trompeur. Le 413
+ * « corps trop gros » du transport est émis par Bun AVANT le handler.
+ */
+export function internalErrorResponse(): Response {
+  return withSecurityHeaders(
+    Response.json({ error: { code: "internal", message: "unexpected failure" } }, { status: 500 }),
+  );
+}
+
 type Closable = { readonly stop: (closeActiveConnections?: boolean) => Promise<void> | void };
 
 // Mode public : 6 scrapes en rafale puis 10/min par jeton, 4 en file. Un scrape
@@ -58,6 +75,18 @@ type Closable = { readonly stop: (closeActiveConnections?: boolean) => Promise<v
 const PUBLIC_RATE_BURST = 6;
 const PUBLIC_RATE_REFILL_PER_SECOND = 10 / 60;
 const PUBLIC_QUEUE_MAX = 4;
+
+/**
+ * Méthodes servies par route : source UNIQUE du routage et de `Allow`.
+ * `HEAD` fait partie de GET (mêmes en-têtes, sans corps) et `OPTIONS` est
+ * servi pour toute route connue ; un 405 qui ne l'annoncerait pas mentirait.
+ */
+const ROUTE_METHODS: ReadonlyMap<string, readonly string[]> = new Map([
+  [HEALTH_PATH, ["GET", "HEAD", "OPTIONS"]],
+  [READY_PATH, ["GET", "HEAD", "OPTIONS"]],
+  [MANUALS_SCRAPE_PATH, ["POST", "OPTIONS"]],
+  [WEB_SCRAPE_PATH, ["POST", "OPTIONS"]],
+]);
 
 export function createApp(deps: ScraperDeps = {}): App {
   const log = (message: string) => console.log(`[server] ${message}`);
@@ -85,39 +114,52 @@ export function createApp(deps: ScraperDeps = {}): App {
   const state: ScrapeState = { inFlight: 0 };
   let draining = false;
 
+  const route = async (req: Request): Promise<Response> => {
+    if (token && !hasBearer(req, token)) {
+      discardBody(req);
+      return error("unauthorized", 401, "bearer token required", { "www-authenticate": "Bearer" });
+    }
+    const url = new URL(req.url);
+    const path = url.pathname;
+    const allowed = ROUTE_METHODS.get(path);
+    if (!allowed) {
+      discardBody(req);
+      return error("not_found", 404, "route inconnue");
+    }
+    if (path === HEALTH_PATH && (req.method === "GET" || req.method === "HEAD")) {
+      const res = Response.json({ status: "ok", version: CONTRACTS_VERSION });
+      return req.method === "HEAD" ? new Response(null, { status: res.status, headers: res.headers }) : res;
+    }
+    if (path === READY_PATH && (req.method === "GET" || req.method === "HEAD")) {
+      return await readyResponse(req.method, readiness, draining);
+    }
+    if (path === MANUALS_SCRAPE_PATH && req.method === "POST") {
+      return await admitPublic(req, admission, admissionKey, timeoutMs, (onSettled, budgetMs) =>
+        handleScrape(req, runScrape, defaultJar, log, state, budgetMs, deps.resolveHost, onSettled),
+      );
+    }
+    if (path === WEB_SCRAPE_PATH && req.method === "POST") {
+      return await admitPublic(req, admission, admissionKey, timeoutMs, (onSettled, budgetMs) =>
+        handleWebScrape(req, runWebScrape, log, state, budgetMs, deps.resolveHost, onSettled),
+      );
+    }
+    // Refus AVANT lecture : le corps en cours d'envoi est annulé, jamais drainé
+    // en entier pour une route qui ne le consommera pas.
+    discardBody(req);
+    if (req.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: { allow: allowed.join(", ") } });
+    }
+    return error("method_not_allowed", 405, "methode non autorisee sur cette route", {
+      allow: allowed.join(", "),
+    });
+  };
+
   return {
     handler: async (req: Request): Promise<Response> => {
-      if (token && !hasBearer(req, token)) {
-        return error("unauthorized", 401, "bearer token required", { "www-authenticate": "Bearer" });
-      }
       try {
-        const url = new URL(req.url);
-        const path = url.pathname;
-        if (path === HEALTH_PATH && (req.method === "GET" || req.method === "HEAD")) {
-          const res = Response.json({ status: "ok", version: CONTRACTS_VERSION });
-          return req.method === "HEAD" ? new Response(null, { status: res.status, headers: res.headers }) : res;
-        }
-        if (path === READY_PATH && (req.method === "GET" || req.method === "HEAD")) {
-          return await readyResponse(req.method, readiness, draining);
-        }
-        if (path === MANUALS_SCRAPE_PATH && req.method === "POST") {
-          return await admitPublic(req, admission, admissionKey, (onSettled) =>
-            handleScrape(req, runScrape, defaultJar, log, state, timeoutMs, deps.resolveHost, onSettled),
-          );
-        }
-        if (path === WEB_SCRAPE_PATH && req.method === "POST") {
-          return await admitPublic(req, admission, admissionKey, (onSettled) =>
-            handleWebScrape(req, runWebScrape, log, state, timeoutMs, deps.resolveHost, onSettled),
-          );
-        }
-        if (path === HEALTH_PATH || path === READY_PATH || path === MANUALS_SCRAPE_PATH || path === WEB_SCRAPE_PATH) {
-          return error("method_not_allowed", 405, `${req.method} not allowed on ${path}`, {
-            allow: path === HEALTH_PATH || path === READY_PATH ? "GET" : "POST",
-          });
-        }
-        return error("not_found", 404, `unknown path ${path}`);
+        return finalizeResponse(req, await route(req));
       } catch {
-        return error("internal", 500, "unexpected failure");
+        return finalizeResponse(req, error("internal", 500, "unexpected failure"));
       }
     },
     inFlightScrapes: () => state.inFlight,
@@ -130,17 +172,32 @@ export function createApp(deps: ScraperDeps = {}): App {
 /**
  * Mode public : seau par jeton puis file des scrapes. Sans jeton (loopback),
  * aucune admission : le comportement 503 d'origine reste intact.
+ *
+ * L'ATTENTE en file fait partie du budget de 30 s (corps + DNS + scrape) :
+ * une requête qui patiente 30 s ne doit pas repartir pour 30 s de navigateur,
+ * sinon le client attend deux fois le délai annoncé et le slot est occupé
+ * bien au-delà. À l'échéance, l'attente est annulée et répond 504.
  */
 async function admitPublic(
   req: Request,
   admission: PublicAdmission | null,
   key: string,
-  run: (onSettled: () => void) => Promise<Response>,
+  timeoutMs: number,
+  run: (onSettled: () => void, budgetMs: number) => Promise<Response>,
 ): Promise<Response> {
-  if (!admission) return await run(() => {});
-  const result = await admission.acquire(key, req.signal);
+  if (!admission) return await run(() => {}, timeoutMs);
+  const startedAt = Date.now();
+  const wait = new AbortController();
+  const timer = setTimeout(() => wait.abort(), timeoutMs);
+  const signal = req.signal ? AbortSignal.any([req.signal, wait.signal]) : wait.signal;
+  const result = await admission.acquire(key, signal).finally(() => clearTimeout(timer));
   if (!result.ok) {
     discardBody(req);
+    // Échéance de la file (et non client parti) : 504, pas 429 — le quota
+    // n'est pas en cause, le temps manque.
+    if (wait.signal.aborted && !req.signal?.aborted) {
+      return error("timeout", 504, "delai de scrape depasse");
+    }
     return rateLimited(result.retryAfterMs);
   }
   let released = false;
@@ -149,10 +206,16 @@ async function admitPublic(
     released = true;
     result.admission.release();
   };
+  // Admission accordée au moment même de l'échéance : aucun budget restant.
+  if (wait.signal.aborted || Date.now() - startedAt >= timeoutMs) {
+    release();
+    discardBody(req);
+    return error("timeout", 504, "delai de scrape depasse");
+  }
   try {
     // La réponse peut partir AVANT la fin réelle du scrape (délai dépassé) :
     // le slot reste tenu jusqu'à `onSettled`, pas jusqu'au retour du handler.
-    return await run(release);
+    return await run(release, timeoutMs - (Date.now() - startedAt));
   } catch (err) {
     release();
     throw err;
@@ -363,10 +426,10 @@ export function start(
     // Même plafond au transport : le handler refuse aussi en streaming, mais
     // aucun corps plus gros n'est accepté avant lui.
     maxRequestBodySize: MAX_SCRAPE_BODY_BYTES,
-    idleTimeout: 30,
+    idleTimeout: SERVER_IDLE_TIMEOUT_SECONDS,
     fetch: app.handler,
     ...(tls ? { tls } : {}),
-    error: () => Response.json({ error: { code: "bad_request", message: "invalid body" } }, { status: 413 }),
+    error: () => internalErrorResponse(),
   });
   console.log(`[server] scraper (manuels + pages web) sur ${tls ? "https" : "http"}://${binding.hostname}:${server.port}`);
   const shutdown = createShutdown(app, server, (message) => console.log(`[server] ${message}`));

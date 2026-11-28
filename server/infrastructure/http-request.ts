@@ -3,6 +3,41 @@
 import { MAX_SCRAPE_BODY_BYTES } from "../../shared/contracts/api";
 import { ScrapeManualsError } from "./manuals-scrape";
 
+/**
+ * En-têtes de TOUTE réponse produite par le handler : une API JSON n'est ni
+ * un document à interpréter, ni une page à encadrer, ni une réponse à mettre
+ * en cache. Un scrape peut contenir l'extrait d'un manuel lu sous la session
+ * du SERVEUR (I8) : `no-store` partout, pas seulement sur les sondes.
+ */
+export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  "cache-control": "no-store",
+  "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  "referrer-policy": "no-referrer",
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+};
+
+/** Applique les en-têtes communs (les réponses construites ici sont mutables). */
+export function withSecurityHeaders(response: Response): Response {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
+  return response;
+}
+
+/**
+ * En-têtes communs puis corps retiré pour HEAD (RFC 9110) : un 401/405 sur
+ * HEAD ne doit pas transporter le JSON d'un GET. Le `content-length` annoncé
+ * reste celui qu'un GET aurait renvoyé.
+ */
+export function finalizeResponse(req: Request, response: Response): Response {
+  withSecurityHeaders(response);
+  if (req.method !== "HEAD" || response.body === null) return response;
+  return new Response(null, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
 export function error(
   code: string,
   status: number,

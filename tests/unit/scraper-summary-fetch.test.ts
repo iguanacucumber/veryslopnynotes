@@ -209,7 +209,7 @@ describe("slot de concurrence tenu jusqu'à la fin réelle", () => {
     await until(() => app.inFlightScrapes() === 0);
   });
 
-  test("mode public : l'admission attend la fin réelle avant de servir la file", async () => {
+  test("mode public : la file n'entre qu'à la fin réelle, dans le budget restant", async () => {
     const TOKEN = "jeton-public-de-test-0123456789";
     let releaseFirst: () => void = () => {};
     let releaseSecond: () => void = () => {};
@@ -247,17 +247,20 @@ describe("slot de concurrence tenu jusqu'à la fin réelle", () => {
     void third.then(() => {
       thirdDone = true;
     });
+    expect(thirdDone).toBe(false);
 
     expect((await first).status).toBe(504);
     expect((await second).status).toBe(504);
-    // Les deux scrapes courent encore : le slot d'admission n'est pas rendu.
+    // Les deux scrapes courent encore : le slot d'admission n'est pas rendu,
+    // et la file n'a pas lancé un 3e Chromium.
     expect(app.inFlightScrapes()).toBe(2);
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(thirdDone).toBe(false);
+    expect(calls).toBe(2);
 
+    // Le budget TOTAL de la 3e requête est consommé par l'attente : elle
+    // répond 504 sans démarrer de scrape (aucun slot à libérer deux fois).
+    expect((await third).status).toBe(504);
+    expect(calls).toBe(2);
     releaseFirst();
-    // Le premier scrape finit vraiment : le 3e entre enfin.
-    expect((await third).status).toBe(200);
     releaseSecond();
     await until(() => app.inFlightScrapes() === 0);
   });
