@@ -164,7 +164,8 @@ describe("contracts", () => {
       excerpt: "Extrait synthétique.",
     };
     expect(isManualsScrapeResponse({ docs: [doc] })).toBe(true);
-    expect(isManualsScrapeResponse({ docs: [] })).toBe(true);
+    // Un manuel réussi rend un document ; la liste vide est un refus.
+    expect(isManualsScrapeResponse({ docs: [] })).toBe(false);
     expect(isManualsScrapeResponse({ docs: [{ ...doc, page: 0 }] })).toBe(false);
   });
 

@@ -75,7 +75,10 @@ paths:
               $ref: '#/components/schemas/ManualsScrapeRequest'
       responses:
         '200':
-          description: pages scrapees (liste vide si page sans texte)
+          description: >-
+            page scrapee (exactement un ManualDoc non vide). Une page demandee
+            introuvable, un manuel absent ou un texte illisible est un refus
+            typé, jamais un 200 avec une liste vide.
           content:
             application/json:
               schema:
@@ -90,7 +93,10 @@ paths:
         '403':
           description: hote prive/interne refuse (garde SSRF : nom resolu vers une IP interne)
         '413':
-          description: corps JSON au-dela du plafond de 16 Kio (jamais bufferise en entier)
+          description: >-
+            corps JSON au-dela du plafond de 16 Kio (jamais bufferise en
+            entier), ou page distante annoncee trop volumineuse (code
+            too_large, contenu non lu)
         '415':
           description: content-type autre que application/json
         '429':
@@ -101,9 +107,15 @@ paths:
           description: Playwright indisponible sur le scraper
         '502':
           description: >-
-            scrape impossible (page d'erreur, mur de connexion, nom d'hote
-            introuvable, page de connexion detectee : la session du scraper
-            est a renouveler)
+            scrape impossible, avec un code stable et distinct : unresolved_host
+            (nom d'hote introuvable), network (connexion/TLS/navigation),
+            upstream_error (5xx ou autre statut de la page),
+            page_not_found (page demandee absente du sommaire ou 404/410),
+            manual_not_found (sommaire 404/410), too_many_redirects (plus de
+            20 sauts, jamais un 403 private_host), login_required (page de
+            connexion : session du scraper a renouveler), empty_content
+            (aucun texte citable). Le message ne contient ni URL, ni selecteur,
+            ni HTML.
         '503':
           description: >-
             scraper occupe (plafond de concurrence : 2 scrapes en vol, les
@@ -154,7 +166,14 @@ paths:
         '501':
           description: Playwright indisponible sur le scraper
         '502':
-          description: scrape impossible (page d'erreur, nom d'hote introuvable)
+          description: >-
+            scrape impossible, avec un code stable et distinct : unresolved_host
+            (nom d'hote introuvable), network (connexion/TLS/navigation),
+            upstream_error (5xx ou autre statut), page_not_found (404/410),
+            too_many_redirects (plus de 20 sauts, jamais un 403 private_host),
+            login_required (page de connexion). Une page sans texte reste un
+            200 avec une liste vide. Le message ne contient ni URL, ni
+            selecteur, ni HTML.
         '503':
           description: >-
             scraper occupe (plafond de concurrence : 2 scrapes en vol, les
@@ -220,7 +239,7 @@ components:
       type: object
       required: [docs]
       properties:
-        docs: { type: array, items: { $ref: '#/components/schemas/ManualDoc' } }
+        docs: { type: array, minItems: 1, items: { $ref: '#/components/schemas/ManualDoc' } }
     WebScrapeRequest:
       type: object
       required: [url]

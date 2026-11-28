@@ -98,7 +98,8 @@ describe("sommaire : redirections suivies à la main", () => {
     const err = await refusal(
       scrapeManuals(CONFIG, { startUrl: PUBLIC_URL, page: 192, resolveHost: PUBLIC_RESOLVER }),
     );
-    expect(err.reason).toBe("private_host");
+    // Une chaîne trop longue n'est PAS un hôte privé : code distinct (502).
+    expect(err.reason).toBe("too_many_redirects");
     // 20 sauts autorisés (comme Chromium), le 21e refuse au lieu d'aller à l'aveugle.
     expect(calls).toBe(21);
   });

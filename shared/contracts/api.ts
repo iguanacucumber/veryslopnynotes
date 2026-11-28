@@ -229,7 +229,9 @@ export function isManualsScrapeDoc(v: unknown): v is ManualsScrapeDoc {
 export function isManualsScrapeResponse(v: unknown): v is ManualsScrapeResponse {
   if (typeof v !== "object" || v === null) return false;
   const d = (v as Record<string, unknown>)["docs"];
-  return Array.isArray(d) && d.every(isManualsScrapeDoc);
+  // Une liste VIDE n'est pas un succès pour un manuel : les échecs (page
+  // absente, texte vide) sont des refus typés, jamais un 200 trompeur.
+  return Array.isArray(d) && d.length > 0 && d.every(isManualsScrapeDoc);
 }
 
 // Page web comme source IA (même garde SSRF que le manuel).

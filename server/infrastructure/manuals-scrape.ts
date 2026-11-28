@@ -21,7 +21,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { saveJar } from "./jar-store";
-import { ScrapeManualsError } from "./manuals-error";
+import { ScrapeManualsError, isTimeoutError } from "./manuals-error";
 import {
   CONTENT_TIMEOUT_MS,
   MAX_HTML_BYTES,
@@ -123,6 +123,17 @@ export const DEFAULT_AUTH_FILE = join(AUTH_DIR, "manuals.json");
 const DEFAULT_TIMEOUT_MS = 30_000;
 /** Extrait rendu à l'app : inutile de normaliser au-delà (contrat et prompt). */
 const MAX_EXCERPT_CHARS = 4_000;
+
+/**
+ * Motif d'une annulation DÉJÀ survenue : un délai typé garde son motif
+ * (`timeout` => 504), un client parti reste un refus générique (502). Sans
+ * cette distinction, un délai était requalifié en « scrape impossible ».
+ */
+function callerAbortError(caller: AbortSignal | undefined): ScrapeManualsError | null {
+  if (!caller?.aborted) return null;
+  const reason: unknown = caller.reason;
+  return reason instanceof ScrapeManualsError ? reason : new ScrapeManualsError("scrape annule");
+}
 
 /**
  * Hôte d'une URL http(s) (null si l'URL est illisible). Utilisé par le route
@@ -294,8 +305,12 @@ export async function assertPublicRedirectChain(
   timeoutMs = REDIRECT_CHECK_TIMEOUT_MS,
   resolve: HostResolver = systemResolver,
   rejectCredentials = false,
+  caller?: AbortSignal,
 ): Promise<readonly string[]> {
-  const signal = AbortSignal.timeout(timeoutMs);
+  // Le signal de l'appelant est combiné au délai : un client parti ne laisse
+  // pas la sonde de redirection continuer à faire des requêtes.
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const signal = caller ? AbortSignal.any([caller, timeout]) : timeout;
   const hosts = new Set<string>();
   const remember = (raw: string): void => {
     try {
@@ -312,6 +327,9 @@ export async function assertPublicRedirectChain(
       validated = await publicUrlTarget(current, "redirection", resolve, rejectCredentials, signal);
     } catch (err) {
       if (signal.aborted) {
+        // Un délai typé garde 504 ; un client parti reste 502.
+        const aborted = callerAbortError(caller);
+        if (aborted) throw aborted;
         throw new ScrapeManualsError("verification des redirections interrompue", "timeout");
       }
       throw err;
@@ -325,11 +343,13 @@ export async function assertPublicRedirectChain(
       // Délai de la garde : la chaîne est INCONNUE, donc on ne navigue pas à
       // l'aveugle (fail-closed).
       if (signal.aborted) {
+        const aborted = callerAbortError(caller);
+        if (aborted) throw aborted;
         throw new ScrapeManualsError("verification des redirections interrompue", "timeout");
       }
       // Réseau/DNS indisponible : la chaîne n'est pas vérifiable. Laisser le
       // navigateur partir serait atteindre une cible non contrôlée (fail-closed).
-      throw new ScrapeManualsError("redirections non verifiables (reseau indisponible)", "generic");
+      throw new ScrapeManualsError("redirections non verifiables (reseau indisponible)", "network");
     }
     if (res.status < 300 || res.status >= 400) {
       // Aucun corps n'est lu pour la garde : la connexion est libérée.
@@ -348,8 +368,9 @@ export async function assertPublicRedirectChain(
     if (hop === MAX_REDIRECT_HOPS) {
       // Le navigateur dépasserait son propre plafond : la cible suivante n'est
       // pas vérifiée. On REFUSE (fail-closed) au lieu de laisser partir une
-      // cible non contrôlée.
-      throw new ScrapeManualsError("trop de redirections (chaine non verifiee)", "private_host");
+      // cible non contrôlée. Motif PROPRE : une chaîne trop longue n'est pas
+      // un hôte privé (403 trompeur pour l'appelant).
+      throw new ScrapeManualsError("trop de redirections (chaine non verifiee)", "too_many_redirects");
     }
     current = target;
   }
@@ -395,7 +416,9 @@ export async function scrapePage(
 ): Promise<ScrapedPage | null> {
   // Annulation AVANT toute résolution DNS : un client parti ne doit pas
   // déclencher de requête réseau.
-  if (opts.signal?.aborted) throw new ScrapeManualsError("scrape annulé");
+  if (opts.signal?.aborted) {
+    throw callerAbortError(opts.signal) ?? new ScrapeManualsError("scrape annulé");
+  }
   const resolve = opts.resolveHost ?? systemResolver;
   const rejectCredentials = config.rejectCredentials ?? config.credentials === "none";
   // Le nom de l'hôte est RÉSOLU : un nom public qui pointe vers une IP
@@ -409,6 +432,7 @@ export async function scrapePage(
     Math.min(opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, REDIRECT_CHECK_TIMEOUT_MS),
     resolve,
     rejectCredentials,
+    opts.signal,
   );
   // Chaque hôte validé est ÉPINGLÉ à son adresse dans Chromium : le navigateur
   // ne peut plus rebinder le document ni un saut de redirection.
@@ -425,7 +449,7 @@ export async function scrapePage(
   const log = opts.logger ?? (() => {});
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const signal = opts.signal;
-  if (signal?.aborted) throw new ScrapeManualsError("scrape annulé");
+  if (signal?.aborted) throw callerAbortError(signal) ?? new ScrapeManualsError("scrape annulé");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let pw: any;
   try {
@@ -551,15 +575,41 @@ export async function scrapePage(
     // Statut HTTP vérifié AVANT toute extraction : une page d'erreur (404/500)
     // ou un mur de connexion ne doit jamais devenir une source (le corpus
     // citerait sinon « Page introuvable » comme source de corrigé).
-    const response = await page.goto(opts.startUrl, { timeout: timeoutMs }).catch(() => null);
+    interface NavigationResponse {
+      readonly status?: () => number;
+      readonly ok?: () => boolean;
+    }
+    let response: NavigationResponse | null = null;
+    try {
+      response = (await page.goto(opts.startUrl, { timeout: timeoutMs })) as NavigationResponse | null;
+    } catch (err) {
+      // Le route handler a bloqué le document : refus SSRF, jamais un motif
+      // réseau (même si Playwright remonte ERR_BLOCKED_BY_CLIENT).
+      if (blockedTarget) {
+        throw new ScrapeManualsError("cible privee/interne refusee (redirection)", "private_host");
+      }
+      // Motif PROPRE au transport : le portail n'a pas répondu (connexion
+      // refusée, TLS), ce n'est ni une page absente ni un 5xx du site.
+      const aborted = callerAbortError(opts.signal);
+      if (aborted) throw aborted;
+      // Délai Playwright (budget déjà consommé par le corps/DNS) = 504.
+      if (isTimeoutError(err)) {
+        throw new ScrapeManualsError("navigation trop longue (delai depasse)", "timeout");
+      }
+      throw new ScrapeManualsError(`navigation impossible sur ${config.label}`, "network");
+    }
     if (blockedTarget) {
       throw new ScrapeManualsError("cible privee/interne refusee (redirection)", "private_host");
     }
     const status = typeof response?.status === "function" ? response.status() : 0;
+    if (status === 404 || status === 410) {
+      throw new ScrapeManualsError(`page introuvable (HTTP ${status}) sur ${config.label}`, "page_not_found");
+    }
     const ok = typeof response?.ok === "function" ? response.ok() : status < 400;
     if (!response || !ok || status >= 400) {
       throw new ScrapeManualsError(
         `réponse HTTP ${status || "inconnue"} sur ${config.label} — page non ingérée`,
+        "upstream_error",
       );
     }
     // URL FINALE (redirections suivies) : re-vérifiée AVANT toute extraction.
@@ -591,9 +641,11 @@ export async function scrapePage(
     // sérialisation bornée dans le navigateur, ci-dessous.
     const contentLength = contentLengthOf(response);
     if (contentLength > MAX_HTML_BYTES) {
+      // Même motif pour le manuel et la page web : une page trop grande est
+      // un refus 413 `too_large`, pas un 502 « scrape impossible ».
       throw new ScrapeManualsError(
         `page trop volumineuse (${contentLength} octets, maximum ${MAX_HTML_BYTES}) — scrape refuse`,
-        config.textOnly ? "too_large" : "generic",
+        "too_large",
       );
     }
     // HTML borné PENDANT la sérialisation (plafond de caractères) et lecture à
@@ -637,24 +689,37 @@ export async function scrapePage(
  * acceptés, et l'URL est reconstruite sur l'origine déjà validée. Un slug
  * absolu ou privé ne peut donc pas détourner la navigation (I8).
  */
+interface SummaryLookup {
+  /** URL de la page demandée, ou `null` si le sommaire ne la couvre pas. */
+  readonly url: string | null;
+  /**
+   * Le sommaire porte au moins une entrée `Page` : une absence est alors un
+   * VRAI « page non trouvée », pas un format inconnu (repli autorisé).
+   */
+  readonly hasPages: boolean;
+}
+
 function pageUrlFromState(
   initialState: string,
   requested: number,
   baseUrl: string,
-): string | null {
-  if (!Number.isInteger(requested) || requested < 1) return null;
+): SummaryLookup {
+  if (!Number.isInteger(requested) || requested < 1) {
+    return { url: null, hasPages: false };
+  }
   const script = initialState.trim();
   const marker = script.indexOf("window.__PRELOADED_STATE__");
-  if (marker < 0) return null;
+  if (marker < 0) return { url: null, hasPages: false };
   const eq = script.indexOf("=", marker);
-  if (eq < 0) return null;
+  if (eq < 0) return { url: null, hasPages: false };
   let state: unknown;
   try {
     state = JSON.parse(script.slice(eq + 1).trim().replace(/;\s*$/, ""));
   } catch {
-    return null;
+    return { url: null, hasPages: false };
   }
   let found: string | null = null;
+  let hasPages = false;
   const visit = (node: unknown): void => {
     if (found !== null || node === null || typeof node !== "object") return;
     const obj = node as Record<string, unknown>;
@@ -665,6 +730,7 @@ function pageUrlFromState(
       const count = el["nbPages"];
       const slug = el["slug"];
       const span = typeof count === "number" && count > 0 ? count : 1;
+      if (typeof start === "number") hasPages = true;
       if (
         typeof start === "number" &&
         typeof slug === "string" &&
@@ -679,7 +745,7 @@ function pageUrlFromState(
     for (const value of Object.values(obj)) visit(value);
   };
   visit(state);
-  return found;
+  return { url: found, hasPages };
 }
 
 /** Page demandée dans le sommaire (même extraction que la matière). */
@@ -689,14 +755,17 @@ export async function manualPageFromHtml(
   baseUrl: string,
 ): Promise<string | null> {
   const { initialState } = await extractHtml(html, { maxTextChars: 0 });
-  return pageUrlFromState(initialState, requested, baseUrl);
+  return pageUrlFromState(initialState, requested, baseUrl).url;
 }
 
 /** Refus de la lecture du sommaire : le motif dépend de QUI a annulé. */
 function summaryAbortError(signal: AbortSignal | undefined, caller: AbortSignal | undefined): ScrapeManualsError {
-  if (caller?.aborted) return new ScrapeManualsError("scrape annulé");
+  // Un délai typé garde 504 ; un client parti reste 502.
+  const aborted = callerAbortError(caller);
+  if (aborted) return aborted;
   if (signal?.aborted) return new ScrapeManualsError("sommaire interrompu", "timeout");
-  return new ScrapeManualsError("sommaire non verifiable (reseau indisponible)", "generic");
+  // Réseau indisponible : motif PROPRE, pas un « scrape impossible » muet.
+  return new ScrapeManualsError("sommaire non verifiable (reseau indisponible)", "network");
 }
 
 /**
@@ -746,12 +815,17 @@ async function readCappedBody(
   return new TextDecoder().decode(bytes);
 }
 
+interface ManualPageResolution {
+  readonly url: string;
+  readonly subject: string | null;
+}
+
 /**
  * Résout une page d'ouvrage avant le scrape (sommaire lisible sans JS).
  *
- * `null` = sommaire sans cette page (ou format inconnu) : l'appelant garde
- * l'adresse de départ. Un site sans sommaire lisible ne perd donc pas sa
- * source ; un manuel lelivrescolaire résout la page exacte.
+ * `null` = aucun sommaire exploitable (format inconnu) : l'appelant REFUSE
+ * la page demandée au lieu de renvoyer la couverture à sa place. Un sommaire
+ * LISIBLE qui ne couvre pas la page lève `page_not_found`.
  *
  * Redirections suivies À LA MAIN (`redirect: "manual"`) : `redirect: "follow"`
  * laissait le client HTTP suivre une chaîne NON validée entre le pré-contrôle
@@ -766,9 +840,9 @@ async function resolveManualPageUrl(
   startUrl: string,
   requested: number,
   opts: ScrapeOptions,
-): Promise<{ url: string; subject: string | null } | null> {
+): Promise<ManualPageResolution | null> {
   const caller = opts.signal;
-  if (caller?.aborted) throw new ScrapeManualsError("scrape annulé");
+  if (caller?.aborted) throw callerAbortError(caller) ?? new ScrapeManualsError("scrape annulé");
   const resolve = opts.resolveHost ?? systemResolver;
   const timeout = AbortSignal.timeout(opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const signal = caller ? AbortSignal.any([caller, timeout]) : timeout;
@@ -800,33 +874,48 @@ async function resolveManualPageUrl(
         throw new ScrapeManualsError("sommaire : redirection illisible", "generic");
       }
       if (hop === MAX_REDIRECT_HOPS) {
-        throw new ScrapeManualsError("trop de redirections (chaine non verifiee)", "private_host");
+        throw new ScrapeManualsError("trop de redirections (chaine non verifiee)", "too_many_redirects");
       }
       current = target;
       continue;
     }
     if (!res.ok) {
       if (res.body) await res.body.cancel().catch(() => {});
-      throw new ScrapeManualsError(`réponse HTTP ${res.status} sur le sommaire`);
+      if (res.status === 404 || res.status === 410) {
+        throw new ScrapeManualsError(`manuel introuvable (HTTP ${res.status})`, "manual_not_found");
+      }
+      throw new ScrapeManualsError(`réponse HTTP ${res.status} sur le sommaire`, "upstream_error");
     }
     // `redirect: "manual"` : la réponse est celle de `current`, déjà validée.
     const finalUrl = current;
     const html = (await readCappedBody(res, MAX_HTML_BYTES, signal, caller)).slice(0, MAX_HTML_CHARS);
     // Une seule extraction : la page ET la matière venaient de deux parses.
     const extracted = await extractHtml(html, { maxTextChars: 0 });
-    const url = pageUrlFromState(extracted.initialState, requested, finalUrl);
-    return url === null ? null : { url, subject: extracted.ogTitle || extracted.title || null };
+    const lookup = pageUrlFromState(extracted.initialState, requested, finalUrl);
+    if (lookup.url === null && lookup.hasPages) {
+      // Le sommaire est LISIBLE et ne contient pas la page : la couverture ne
+      // doit pas être renvoyée à sa place comme si c'était la page demandée.
+      throw new ScrapeManualsError("page demandee absente du sommaire", "page_not_found");
+    }
+    if (lookup.url === null) return null;
+    return { url: lookup.url, subject: extracted.ogTitle || extracted.title || null };
   }
-  throw new ScrapeManualsError("trop de redirections (chaine non verifiee)", "private_host");
+  throw new ScrapeManualsError("trop de redirections (chaine non verifiee)", "too_many_redirects");
 }
 
 // Scrape manuel v1 : une page -> un ManualDoc (titre + texte).
 // Ne logue jamais l'URL ni aucun credential : seulement plateforme + compteurs.
 export async function scrapeManuals(config: ManualsConfig | null, opts: ScrapeOptions): Promise<ManualDoc[]> {
   if (!config) throw new ScrapeManualsError("manuels non configurés (plateforme absente)");
-  const resolved = opts.page === undefined
-    ? null
-    : await resolveManualPageUrl(opts.startUrl, opts.page, opts);
+  let resolved: ManualPageResolution | null = null;
+  if (opts.page !== undefined) {
+    resolved = await resolveManualPageUrl(opts.startUrl, opts.page, opts);
+    if (resolved === null) {
+      // Une page DEMANDÉE ne peut pas être remplacée par la couverture : le
+      // document serait présenté comme la page lue alors qu'il ne l'est pas.
+      throw new ScrapeManualsError("page demandee introuvable dans le sommaire", "page_not_found");
+    }
+  }
   const startUrl = resolved?.url ?? opts.startUrl;
   const page = await scrapePage(
     {
@@ -837,7 +926,9 @@ export async function scrapeManuals(config: ManualsConfig | null, opts: ScrapeOp
     },
     { ...opts, startUrl },
   );
-  if (!page) return [];
+  // Un manuel sans texte n'est pas une source : 200 « docs: [] » laisserait
+  // croire que le scrape a réussi. La page web garde son [] explicite.
+  if (!page) throw new ScrapeManualsError("aucun texte lisible sur la page", "empty_content");
   return [
     {
       id: `scrape-${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`,
@@ -846,7 +937,7 @@ export async function scrapeManuals(config: ManualsConfig | null, opts: ScrapeOp
       // Le contrat borne `subject` à 100 : un titre plus long (100–200) ne doit
       // pas faire rejeter un scrape réussi (500 « invalid payload »).
       subject: truncateManualText(resolved?.subject ?? page.title, 100),
-      page: resolved !== null ? opts.page ?? 1 : 1,
+      page: opts.page ?? 1,
       excerpt: page.text,
     },
   ];

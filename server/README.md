@@ -152,12 +152,25 @@ est refusé avant la navigation (`403 private_host`), un nom introuvable aussi
 requête, ne sont pas épinglées : l'égression réseau ferme leur fenêtre TOCTOU
 en refusant l'adresse connectée, pas le nom.
 
+Les causes CONNUES d'échec de scrape ont un code STABLE et DISTINCT
+(#1260), jamais un `502 school_unreachable` qui les masque : `page_not_found` (page
+demandée absente d'un sommaire lisible, ou 404/410 de la page cible),
+`manual_not_found` (sommaire 404/410), `upstream_error` (autre statut
+d'erreur de la page), `network` (connexion/TLS/navigation), et
+`too_many_redirects` (plus de 20 sauts : un 502, pas un 403 private_host).
+Une page de manuel demandée n'est JAMAIS remplacée par la couverture : le
+serveur refuse (`page_not_found`) au lieu de renvoyer un document page 1
+présenté comme la page demandée. Un manuel sans texte citable est un
+`502 empty_content`, pas un `200` avec `docs: []` ; la page web garde son
+`200 docs: []` explicite (aucune source ajoutée). Ces messages ne recopient
+ni l'URL demandée, ni un sélecteur, ni du HTML.
+
 Le service est borné (#422) : 2 scrapes simultanés (503 `busy`, avec
 `Retry-After`), 30 s AU TOTAL pour file + corps + DNS + scrape (504 `timeout`), HTML
 sérialisé borné DANS le navigateur (1 Mo, jamais `outerHTML` entier) et lu avec
 un délai (10 s) ; un `content-length` au-delà de 4 Mo est refusé avant lecture
-(mesure compressée). Le texte est ensuite extrait en une passe bornée (Bun
-`HTMLRewriter`, sans DOM complet).
+(`413 too_large`, mesure compressée). Le texte est ensuite extrait en une passe
+bornée (Bun `HTMLRewriter`, sans DOM complet).
 
 Une page de CONNEXION (le portail la renvoie en HTTP 200 quand la session du
 jar n'est plus valable) n'est jamais ingérée comme un manuel : elle est
