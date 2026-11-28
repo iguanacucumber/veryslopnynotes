@@ -62,6 +62,27 @@ describe("web actualités — état lu persistant", () => {
     expect(() => clearNewsReadIds(null)).not.toThrow();
   });
 
+  test("une écriture refusée garde les IDs pour la session, puis la purge les masque (I16)", () => {
+    const quota = memoryStore("[]");
+    // Quota plein / WebView verrouillée : l'écriture échoue, mais le marquage
+    // de la session ne doit pas être perdu.
+    quota.setItem = () => {
+      throw new Error("QuotaExceededError");
+    };
+    expect([...markNewsRead("compte-b", quota)]).toEqual(["compte-b"]);
+    expect([...loadNewsReadIds(quota)]).toEqual(["compte-b"]);
+
+    // Déconnexion qui ne peut PAS écrire : le stockage contient encore
+    // l'ancien ID, mais il ne doit pas ressusciter pour le compte suivant.
+    clearNewsReadIds(quota);
+    expect(loadNewsReadIds(quota).size).toBe(0);
+  });
+
+  test("sans stockage, le repli mémoire garde les IDs de la session", () => {
+    expect([...markNewsRead("hors-ligne", null)]).toEqual(["hors-ligne"]);
+    expect([...loadNewsReadIds(null)]).toEqual(["hors-ligne"]);
+  });
+
   test("AppContext efface les identifiants quand la session se ferme", () => {
     const source = readFileSync(
       join(import.meta.dir, "..", "..", "web", "src", "ui", "AppContext.tsx"),
