@@ -35,23 +35,88 @@ export interface ExtractedHtml {
 const normalizeText = (value: string): string =>
   decode(value).replace(/\s+/g, " ").trim();
 
+/** Options d'extraction : borner le texte au strict nécessaire de l'appelant. */
+export interface ExtractHtmlOptions {
+  /**
+   * Texte normalisé maximal rendu (0 = aucun texte, ex. sommaire). Absent =
+   * tout le texte. Le préfixe rendu est celui de la troncature du texte
+   * complet : normaliser 1 Mo pour ne garder que 4 000 caractères coûtait plus
+   * cher que les trois parses, et allouait une chaîne normalisée entière.
+   */
+  readonly maxTextChars?: number;
+}
+
+/** Marge brute par caractère rendu : les entités HTML rétrécissent au décodage. */
+const RAW_CHARS_PER_TEXT_CHAR = 8;
+
+function isSpaceCode(code: number): boolean {
+  return (
+    code === 32 ||
+    (code >= 9 && code <= 13) ||
+    code === 0xa0 ||
+    code === 0x1680 ||
+    (code >= 0x2000 && code <= 0x200a) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    code === 0x202f ||
+    code === 0x205f ||
+    code === 0x3000
+  );
+}
+
 /**
- * Extrait en une passe les quatre signaux utiles au scraper.
+ * Normalise un PRÉFIXE de texte sans parcourir le reste.
+ *
+ * La coupe se fait sur un blanc : trancher au milieu d'une entité
+ * (`&eacute;`) ferait décoder un fragment littéral et changerait le préfixe
+ * rendu. Tant que le préfixe normalisé est trop court, la fenêtre quadruple —
+ * une page dont le début est blanc finit donc par être lue en entier.
+ */
+function normalizeTextPrefix(raw: string, maxTextChars: number): string {
+  if (maxTextChars <= 0) return "";
+  let end = Math.min(raw.length, maxTextChars * RAW_CHARS_PER_TEXT_CHAR);
+  for (;;) {
+    if (end >= raw.length) return normalizeText(raw).slice(0, maxTextChars);
+    let cut = end;
+    while (cut > 0 && !isSpaceCode(raw.charCodeAt(cut - 1))) cut -= 1;
+    if (cut > 0) {
+      const prefix = normalizeText(raw.slice(0, cut));
+      if (prefix.length >= maxTextChars) return prefix.slice(0, maxTextChars);
+    }
+    end = Math.min(raw.length, end * 4);
+  }
+}
+
+/**
+ * Extrait en UNE passe les signaux utiles au scraper.
  *
  * HTMLRewriter est fourni par Bun : pas de DOM complet, pas de dépendance de
  * parsing. `he` ne décode que les entités du texte déjà borné. Le contenu est
  * TOUJOURS l'entrée bornée de `readHtml`, jamais la page entière.
+ *
+ * Scripts, styles et titres sont retirés ET leur texte n'alimente pas le texte
+ * lisible : `remove()` seul ne coupe pas les callbacks `text`, d'où le
+ * compteur de suppression. Une seule passe évite la copie intermédiaire
+ * `cleaned` (jusqu'à 1 Mo) et deux reparses.
  *
  * Un lecteur de manuel met le sommaire ET la page dans le DOM : le texte du
  * conteneur de document passe en premier ; les sites sans ce conteneur gardent
  * le texte complet. Un espace est ajouté à chaque élément pour ne pas coller
  * deux paragraphes, puis les blancs sont normalisés.
  */
-export async function extractHtml(html: string): Promise<ExtractedHtml> {
+export async function extractHtml(
+  html: string,
+  options: ExtractHtmlOptions = {},
+): Promise<ExtractedHtml> {
   let title = "";
   let ogTitle: string | null = null;
   let login = false;
   let initialState = "";
+  let full = "";
+  let documentText = "";
+  let suppressed = 0;
+  // Sommaire : ni texte ni espaces à matérialiser, seuls titre et état servent.
+  const collectText = options.maxTextChars !== 0;
   await new HTMLRewriter()
     .on("title", {
       text(chunk) {
@@ -75,41 +140,39 @@ export async function extractHtml(html: string): Promise<ExtractedHtml> {
         initialState += chunk.text;
       },
     })
-    .transform(new Response(html))
-    .text();
-
-  const cleaned = await new HTMLRewriter()
     .on("script, style, title", {
       element(element) {
         element.remove();
+        suppressed += 1;
+        element.onEndTag(() => {
+          suppressed = Math.max(0, suppressed - 1);
+        });
       },
     })
-    .transform(new Response(html))
-    .text();
-
-  let full = "";
-  let documentText = "";
-  await new HTMLRewriter()
     .on(".lls-new-viewer-document-root", {
       text(chunk) {
-        documentText += chunk.text;
+        if (collectText && suppressed === 0) documentText += chunk.text;
       },
     })
     .on("*", {
       element() {
+        if (!collectText || suppressed !== 0) return;
         full += " ";
         documentText += " ";
       },
       text(chunk) {
-        full += chunk.text;
+        if (collectText && suppressed === 0) full += chunk.text;
       },
     })
-    .transform(new Response(cleaned))
+    .transform(new Response(html))
     .text();
 
   const rawText = documentText.trim() ? documentText : full;
   return {
-    text: normalizeText(rawText),
+    text:
+      options.maxTextChars === undefined
+        ? normalizeText(rawText)
+        : normalizeTextPrefix(rawText, options.maxTextChars),
     title: normalizeText(title),
     ogTitle: ogTitle === null ? null : normalizeText(ogTitle),
     login,
@@ -130,7 +193,7 @@ export async function extractHtml(html: string): Promise<ExtractedHtml> {
  * un trou silencieux (le refus reste visible : 502 « login_required »).
  */
 export async function isLoginPage(html: string): Promise<boolean> {
-  return (await extractHtml(html)).login;
+  return (await extractHtml(html, { maxTextChars: 0 })).login;
 }
 
 /**

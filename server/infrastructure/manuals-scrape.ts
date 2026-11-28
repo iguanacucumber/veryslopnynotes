@@ -121,6 +121,8 @@ interface ScrapedPage {
 const AUTH_DIR = "playwright/.auth";
 export const DEFAULT_AUTH_FILE = join(AUTH_DIR, "manuals.json");
 const DEFAULT_TIMEOUT_MS = 30_000;
+/** Extrait rendu à l'app : inutile de normaliser au-delà (contrat et prompt). */
+const MAX_EXCERPT_CHARS = 4_000;
 
 /**
  * Hôte d'une URL http(s) (null si l'URL est illisible). Utilisé par le route
@@ -598,7 +600,7 @@ export async function scrapePage(
     // DÉLAI : le navigateur n'écrit jamais la page entière, seule la chaîne
     // bornée (+1 témoin) traverse le pont.
     const html = await readHtml(page, opts.contentTimeoutMs ?? CONTENT_TIMEOUT_MS, log);
-    const extracted = await extractHtml(html);
+    const extracted = await extractHtml(html, { maxTextChars: MAX_EXCERPT_CHARS });
     // Une PAGE DE CONNEXION (HTTP 200) n'est JAMAIS une source : le refus
     // arrive AVANT l'extraction ET avant l'écriture du jar, pour ne pas
     // écraser la session du serveur avec un mur de connexion.
@@ -608,7 +610,7 @@ export async function scrapePage(
         "login_required",
       );
     }
-    const text = truncateManualText(extracted.text, 4000);
+    const text = truncateManualText(extracted.text, MAX_EXCERPT_CHARS);
     if (jar) {
       await saveJar(context, jar, log).catch(() => {
         log(`scrape ${config.label} -> jar non persiste`);
@@ -635,24 +637,23 @@ export async function scrapePage(
  * précis s'en sert pour refuser un manuel d'une autre discipline (fail-closed).
  */
 async function manualBookSubject(html: string): Promise<string | null> {
-  const { ogTitle, title } = await extractHtml(html);
+  const { ogTitle, title } = await extractHtml(html, { maxTextChars: 0 });
   return ogTitle || title || null;
 }
 
 /**
- * Page du sommaire qui contient `requested`, à partir du HTML de l'ouvrage.
- *
- * Le slug vient d'un contenu EXTERNE : seuls `page/<chiffres>` sont acceptés,
- * et l'URL est reconstruite sur l'origine déjà validée. Un slug absolu ou
- * privé ne peut donc pas détourner la navigation (I8).
+ * Page du sommaire qui contient `requested`, à partir de l'état initial déjà
+ * extrait. Le slug vient d'un contenu EXTERNE : seuls `page/<chiffres>` sont
+ * acceptés, et l'URL est reconstruite sur l'origine déjà validée. Un slug
+ * absolu ou privé ne peut donc pas détourner la navigation (I8).
  */
-export async function manualPageFromHtml(
-  html: string,
+function pageUrlFromState(
+  initialState: string,
   requested: number,
   baseUrl: string,
-): Promise<string | null> {
+): string | null {
   if (!Number.isInteger(requested) || requested < 1) return null;
-  const script = (await extractHtml(html)).initialState.trim();
+  const script = initialState.trim();
   const marker = script.indexOf("window.__PRELOADED_STATE__");
   if (marker < 0) return null;
   const eq = script.indexOf("=", marker);
@@ -689,6 +690,16 @@ export async function manualPageFromHtml(
   };
   visit(state);
   return found;
+}
+
+/** Page demandée dans le sommaire (même extraction que la matière). */
+export async function manualPageFromHtml(
+  html: string,
+  requested: number,
+  baseUrl: string,
+): Promise<string | null> {
+  const { initialState } = await extractHtml(html, { maxTextChars: 0 });
+  return pageUrlFromState(initialState, requested, baseUrl);
 }
 
 /** Refus de la lecture du sommaire : le motif dépend de QUI a annulé. */
@@ -811,8 +822,10 @@ async function resolveManualPageUrl(
     // `redirect: "manual"` : la réponse est celle de `current`, déjà validée.
     const finalUrl = current;
     const html = (await readCappedBody(res, MAX_HTML_BYTES, signal, caller)).slice(0, MAX_HTML_CHARS);
-    const url = await manualPageFromHtml(html, requested, finalUrl);
-    return url === null ? null : { url, subject: await manualBookSubject(html) };
+    // Une seule extraction : la page ET la matière venaient de deux parses.
+    const extracted = await extractHtml(html, { maxTextChars: 0 });
+    const url = pageUrlFromState(extracted.initialState, requested, finalUrl);
+    return url === null ? null : { url, subject: extracted.ogTitle || extracted.title || null };
   }
   throw new ScrapeManualsError("trop de redirections (chaine non verifiee)", "private_host");
 }
