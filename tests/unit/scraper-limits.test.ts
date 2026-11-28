@@ -159,8 +159,12 @@ describe("HTML scrapé borné (#422)", () => {
     expect(court[0]?.excerpt).toContain("FIN");
 
     state = fakeState({ html: page(MAX_HTML_CHARS) });
-    const long = await scrapeManuals(CONFIG, { startUrl: PUBLIC_URL, resolveHost: PUBLIC_RESOLVER });
-    expect(long).toHaveLength(0);
+    // Le texte au-delà du plafond n'est jamais vu : aucun extrait => échec
+    // typé, jamais un 200 « docs: [] » présenté comme un scrape réussi.
+    const err = await refusal(
+      scrapeManuals(CONFIG, { startUrl: PUBLIC_URL, resolveHost: PUBLIC_RESOLVER }),
+    );
+    expect(err.reason).toBe("empty_content");
   });
 });
 
@@ -323,12 +327,20 @@ describe("sérialisation bornée pendant le parcours du DOM (#779)", () => {
 describe("corps JSON : plafond streamé et content-type (#949)", () => {
   const MANUAL_BODY = { platform: "editeur-fake", startUrl: PUBLIC_URL };
   const WEB_BODY = { url: "https://page.example.invalid/article" };
+  const MANUAL_DOC = {
+    id: "scrape-1",
+    platform: "editeur-fake",
+    title: "Titre",
+    subject: "Sujet",
+    page: 1,
+    excerpt: "Extrait.",
+  };
 
   function appCounting(scrape: () => void, scrapeWeb: () => void) {
     return createApp({
       scrape: async () => {
         scrape();
-        return [];
+        return [MANUAL_DOC];
       },
       scrapeWeb: async () => {
         scrapeWeb();
@@ -456,7 +468,7 @@ describe("corps JSON : plafond streamé et content-type (#949)", () => {
       }),
     );
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ docs: [] });
+    expect(await res.json()).toEqual({ docs: [MANUAL_DOC] });
   });
 
   test("un contenu non textuel reste refusé (415 not_text)", async () => {

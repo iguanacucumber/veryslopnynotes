@@ -9,7 +9,9 @@ import {
   isWebScrapeRequest,
 } from "../../shared/contracts/api";
 import type { ManualDoc } from "./manuals";
+import { isTimeoutError } from "./manuals-error";
 import { ScrapeManualsError } from "./manuals-scrape";
+import type { ScrapeRefusal } from "./manuals-scrape";
 import type { HostResolver } from "./ssrf";
 import {
   type ReadJsonBody,
@@ -115,6 +117,35 @@ export const MAX_CONCURRENT_SCRAPES = 2;
 
 export interface ScrapeState {
   inFlight: number;
+}
+
+/**
+ * Table UNIQUE des refus typés : le même motif donne le même statut et le
+ * même code sur les deux routes, jamais un 502 « scrape impossible » qui
+ * masque une page absente ou un réseau coupé. `too_large` et `not_text`
+ * sont des refus de CONTENU (413/415) ; les autres sont des échecs de scrape.
+ */
+const REFUSAL_RESPONSE: Readonly<
+  Record<Exclude<ScrapeRefusal, "generic">, readonly [status: number, code: string, message: string]>
+> = {
+  private_host: [403, "private_host", "hote prive refuse"],
+  unresolved_host: [502, "unresolved_host", "nom d hote introuvable"],
+  timeout: [504, "timeout", "delai de scrape depasse"],
+  login_required: [502, "login_required", "page de connexion detectee"],
+  too_large: [413, "too_large", "page trop volumineuse"],
+  not_text: [415, "not_text", "contenu non textuel refuse"],
+  page_not_found: [502, "page_not_found", "page introuvable"],
+  manual_not_found: [502, "manual_not_found", "manuel introuvable"],
+  upstream_error: [502, "upstream_error", "page distante en erreur"],
+  network: [502, "network", "reseau indisponible"],
+  too_many_redirects: [502, "too_many_redirects", "trop de redirections"],
+  empty_content: [502, "empty_content", "aucun texte lisible"],
+};
+
+function refusalResponse(err: ScrapeManualsError): Response {
+  if (err.reason === "generic") return error("school_unreachable", 502, "scrape impossible");
+  const [status, code, message] = REFUSAL_RESPONSE[err.reason];
+  return error(code, status, message);
 }
 
 /**
@@ -259,32 +290,24 @@ export async function handleScrape(
       if (isMissingBrowserError(err)) {
         return error("not_implemented", 501, "scraper sans navigateur");
       }
-      if (err instanceof ScrapeManualsError) {
-        // Le refus de la garde SSRF est EXPLICITE (hôte privé), pas un 502
-        // muet qui laisserait croire à une panne du portail.
-        if (err.reason === "private_host") return error("private_host", 403, "hote prive refuse");
-        // Nom d'hôte introuvable : le scraping n'est pas en cause, le DNS
-        // l'est — le code le dit (jamais un « scrape impossible » trompeur).
-        if (err.reason === "unresolved_host") return error("unresolved_host", 502, "nom d'hote introuvable");
-        // Délai dépassé = 504 (le code exact), pas 502. Le délai HTTP ET le
-        // délai de lecture du HTML finissent ici.
-        if (err.reason === "timeout") return error("timeout", 504, "delai de scrape depasse");
-        // Le portail a renvoyé sa PAGE DE CONNEXION (HTTP 200) : la session
-        // du jar n'est plus valable. Le code le dit, jamais un « scrape
-        // impossible » trompeur.
-        if (err.reason === "login_required") {
-          return error("login_required", 502, "page de connexion detectee (session a renouveler)");
-        }
-        return error("school_unreachable", 502, "scrape impossible");
-      }
+      // L'échéance est l'autorité : une erreur tardive du navigateur (souvent
+      // une fermeture causée par le délai) ne doit pas devenir 502 ou 500.
+      if (controller.signal.aborted) return abortedResponse(req, controller);
+      if (err instanceof ScrapeManualsError) return refusalResponse(err);
+      // Délai Playwright hors échéance HTTP : 504, jamais un 500 opaque.
+      if (isTimeoutError(err)) return error("timeout", 504, "delai de scrape depasse");
       // Client parti : le 500 serait un faux diagnostic.
       if (req.signal?.aborted) return error("school_unreachable", 502, "scrape impossible");
       return error("internal", 500, "unexpected failure");
     }
+    if (!Array.isArray(docs)) return error("internal", 500, "invalid payload");
     // Compteurs seuls : ni credentials, ni URL d'appelant dans les logs.
     log(`scrape -> ${docs.length} doc(s)`);
+    // Une liste VIDE n'est pas un succès pour un manuel : le contrat exige un
+    // document (page absente, texte vide et échec total sont des refus).
+    if (docs.length === 0) return error("empty_content", 502, "aucun texte lisible");
     const payload = { docs };
-    if (!Array.isArray(docs) || !docs.every(isManualsScrapeDoc)) return error("internal", 500, "invalid payload");
+    if (!docs.every(isManualsScrapeDoc)) return error("internal", 500, "invalid payload");
     return Response.json(payload);
   } finally {
     deadline.dispose();
@@ -373,25 +396,17 @@ export async function handleWebScrape(
       if (isMissingBrowserError(err)) {
         return error("not_implemented", 501, "scraper sans navigateur");
       }
-      if (err instanceof ScrapeManualsError) {
-        if (err.reason === "private_host") return error("private_host", 403, "hote prive refuse");
-        if (err.reason === "unresolved_host") return error("unresolved_host", 502, "nom d'hote introuvable");
-        if (err.reason === "timeout") return error("timeout", 504, "delai de scrape depasse");
-        if (err.reason === "too_large") return error("too_large", 413, "page trop volumineuse");
-        if (err.reason === "not_text") return error("not_text", 415, "contenu non textuel refuse");
-        // Une page de connexion n'a aucun sens pour une page web publique :
-        // elle reste refusée, avec un code générique (aucun cookie monté).
-        if (err.reason === "login_required") {
-          return error("login_required", 502, "page de connexion detectee");
-        }
-        return error("school_unreachable", 502, "scrape impossible");
-      }
+      // Même course que le manuel : l'échéance tranche avant l'erreur tardive.
+      if (controller.signal.aborted) return abortedResponse(req, controller);
+      if (err instanceof ScrapeManualsError) return refusalResponse(err);
+      if (isTimeoutError(err)) return error("timeout", 504, "delai de scrape depasse");
       if (req.signal?.aborted) return error("school_unreachable", 502, "scrape impossible");
       return error("internal", 500, "unexpected failure");
     }
+    if (!Array.isArray(docs)) return error("internal", 500, "invalid payload");
     log(`scrape web -> ${docs.length} doc(s)`);
     const payload = { docs };
-    if (!Array.isArray(docs) || !docs.every(isWebScrapeDoc)) return error("internal", 500, "invalid payload");
+    if (!docs.every(isWebScrapeDoc)) return error("internal", 500, "invalid payload");
     return Response.json(payload);
   } finally {
     deadline.dispose();

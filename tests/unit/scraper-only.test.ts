@@ -293,7 +293,8 @@ describe("scraper-only (#209)", () => {
     expect(isManualsScrapeRequest({ ...scrapeBody(), username: "u", password: "p" })).toBe(true);
     expect(isManualsScrapeRequest(null)).toBe(false);
     expect(isManualsScrapeResponse({ docs: [FAKE_DOC] })).toBe(true);
-    expect(isManualsScrapeResponse({ docs: [] })).toBe(true);
+    // Une liste vide est un refus typé, jamais un scrape réussi.
+    expect(isManualsScrapeResponse({ docs: [] })).toBe(false);
     expect(isManualsScrapeResponse({ docs: [{ ...FAKE_DOC, page: 0 }] })).toBe(false);
     expect(isManualsScrapeResponse({ docs: "non" })).toBe(false);
   });

@@ -390,8 +390,9 @@ describe("registre d'invariants", () => {
       ["web/README.md", 7_800],
       // +1000 pour le sandbox Chromium et le profil seccomp, +3800 pour
       // l'opérabilité (sondes, drain, cgroups, CA/HSTS), +300 pour la
-      // disponibilité qui lance Chromium, le TLS blanc refusé et la sonde HOST.
-      ["server/README.md", 9_900],
+      // disponibilité qui lance Chromium, le TLS blanc refusé et la sonde HOST,
+      // +800 pour les codes d'erreur stables et distincts du scraper (#1260).
+      ["server/README.md", 10_700],
     ];
     for (const [file, max] of ceilings) {
       expect({ file, sousBudget: read(file).length <= max }).toEqual({ file, sousBudget: true });
