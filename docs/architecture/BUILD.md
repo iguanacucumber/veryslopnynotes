@@ -148,6 +148,7 @@ même en échec. Non requis au ruleset ; un rouge s'instruit comme un incident
 
 - `dev` : `bun run dev:web` — interface + pont factice, sans téléphone.
 - `watch` : `bun test --watch --parallel` (unitaires + web).
+- `VSN_WEB_PORT=<port>` : port du preview pour `test:visual` et `web-smoke` (défaut 4173), utile quand deux runs se chevauchent.
 - `coverage` : rapports Bun + JaCoCo et seuil (voir ci-dessus), hors gate.
 - `shot` : capture sur téléphone réel via Gradle (`buildDebugApk` d'abord, puis deep link DEBUG, vérification de route). JDK/SDK découverts par `agents/runtime/android-env.sh`.
 - `buildDebugApk` / `buildRelApk` / `updateApkToPhone` : Gradle, JDK/SDK requis, échec bruyant si outillage absent.

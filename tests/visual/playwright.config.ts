@@ -2,6 +2,10 @@ import { defineConfig } from "@playwright/test";
 import { resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
+// Plusieurs previews peuvent tourner sur la même machine (agents, dev local) :
+// le port se surcharge sans changer les captures.
+const PORT = Number(process.env["VSN_WEB_PORT"] ?? "4173");
+const BASE_URL = `http://127.0.0.1:${PORT}/`;
 
 export default defineConfig({
   testDir: import.meta.dirname,
@@ -28,7 +32,7 @@ export default defineConfig({
   snapshotPathTemplate: "{testDir}/__screenshots__/{arg}{ext}",
   reporter: process.env["CI"] ? "github" : "line",
   use: {
-    baseURL: "http://127.0.0.1:4173/",
+    baseURL: BASE_URL,
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1,
     colorScheme: "light",
@@ -49,9 +53,9 @@ export default defineConfig({
   },
   webServer: {
     command:
-      "bunx vite preview --config web/vite.config.ts --host 127.0.0.1 --port 4173 --strictPort",
+      `bunx vite preview --config web/vite.config.ts --host 127.0.0.1 --port ${PORT} --strictPort`,
     cwd: ROOT,
-    url: "http://127.0.0.1:4173/",
+    url: BASE_URL,
     reuseExistingServer: false,
     timeout: 15_000,
   },

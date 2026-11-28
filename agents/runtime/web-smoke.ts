@@ -10,7 +10,8 @@ import { SMOKE_ROUTES } from "../../web/src/smoke-routes";
 import { bound } from "./output";
 
 const ROOT = new URL("../..", import.meta.url).pathname;
-const PORT = 4173;
+// Port surchargeable : deux smoke/preview concurrents ne se marchent pas dessus.
+const PORT = Number(process.env["VSN_WEB_PORT"] ?? "4173");
 const URL_BASE = `http://127.0.0.1:${PORT}/`;
 const SHOTS = process.env["WEB_SMOKE_SHOTS"] ?? "/tmp/opencode/web-shots";
 
