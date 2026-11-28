@@ -103,6 +103,11 @@ export const NATIVE_WAIT_MS = {
   attachment: 20_000,
   /** Attente de l'appel LLM (`await`) : strictement plus que le fournisseur. */
   llm: 40_000,
+  /**
+   * Cadrage + écriture de la photo par l'élève (miroir de `AWAIT_PHOTO_MS`).
+   * Le natif abandonne à ce plafond ; le JS doit attendre PLUS longtemps.
+   */
+  photo: 180_000,
 } as const;
 
 /**
@@ -174,6 +179,16 @@ export function resourceTimeoutMs(key: ResourceKey): number {
 export const MAX_PARALLEL_READS = 1;
 
 /**
+ * Budget JS d'un appel PHOTO : cadrage (plafond natif `AWAIT_PHOTO_MS`) puis
+ * tout le pipeline qui peut le suivre (lecture des devoirs, manuel, pièces
+ * jointes, LLM). Le natif abandonne à chacune de ces bornes ; le JS doit
+ * attendre PLUS longtemps, sinon la réponse native arrive après l'abandon et
+ * se perd (#371). Un plafond fini garantit qu'une WebView vivante mais un
+ * natif muet rend la main au lieu de laisser l'UI bloquée pour toujours.
+ */
+export const PHOTO_TIMEOUT_MS = NATIVE_WAIT_MS.photo + MAX_NATIVE_WAIT_MS + 30_000;
+
+/**
  * Timeout JS par méthode (ms). 0 = pas de timeout.
  *
  * Jamais sous le plafond natif de la méthode : le scan attend que
@@ -181,12 +196,15 @@ export const MAX_PARALLEL_READS = 1;
  * Pronote bloquants (le port n'a pas de timeout global).
  */
 export const BRIDGE_TIMEOUTS: Partial<Record<BridgeMethod, number>> = {
+  // Le scan est un GESTE : l'utilisateur peut le laisser ouvert aussi
+  // longtemps qu'il veut, et le natif répond toujours (résultat, annulation,
+  // échec de lancement). Aucune autre méthode n'est sans échéance.
   "pairing.scanQr": 0,
-  // La photo inclut le cadrage par l'élève : aucun timeout JS. Le natif a
-  // son propre plafond (AWAIT_PHOTO_MS) pour ne pas pendre un fil.
-  "lessons.addPhoto": 0,
-  "llm.solvePhoto": 0,
-  "exercises.help": 0,
+  // La photo inclut le cadrage par l'élève : budget dérivé du plafond natif,
+  // jamais `0`. Une réponse perdue ne laisse pas la promesse pendante.
+  "lessons.addPhoto": PHOTO_TIMEOUT_MS,
+  "llm.solvePhoto": PHOTO_TIMEOUT_MS,
+  "exercises.help": PHOTO_TIMEOUT_MS,
   "pairing.pair": 120_000,
   // La connexion de démonstration ouvre une session sur l'établissement de
   // démonstration : c'est un aller-retour de login, comme l'appairage.

@@ -60,6 +60,8 @@ describe("contrat des délais du pont (#905)", () => {
     expect(kotlin.AWAIT_MANUAL_MS).toBe(NATIVE_WAIT_MS.manual);
     expect(kotlin.ATTACHMENT_BUDGET_MS).toBe(NATIVE_WAIT_MS.attachment);
     expect(kotlin.AWAIT_LLM_MS).toBe(NATIVE_WAIT_MS.llm);
+    // Le cadrage photo a son propre plafond natif : le budget JS en dérive.
+    expect(kotlin.AWAIT_PHOTO_MS).toBe(NATIVE_WAIT_MS.photo);
     expect(kotlin.MAX_NATIVE_WAIT_MS).toBe(MAX_NATIVE_WAIT_MS);
     // La table par ressource entière : une clé ajoutée d'un seul côté échoue.
     expect(kotlin.resources).toEqual(RESOURCE_DEADLINE_MS);

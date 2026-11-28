@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { mockCall } from "../../web/src/bridge/mock";
-import { BRIDGE_TIMEOUTS } from "../../web/src/bridge/types";
+import { BRIDGE_TIMEOUTS, MAX_NATIVE_WAIT_MS, NATIVE_WAIT_MS, PHOTO_TIMEOUT_MS } from "../../web/src/bridge/types";
 import { readBridgeSource } from "../unit/fixtures/bridge-source";
 import { tasksSource } from "./tasks-source";
 
@@ -39,8 +39,11 @@ describe("devoirs — photo d'énoncé (#588)", () => {
     expect(JSON.stringify(result)).not.toContain("base64");
   });
 
-  test("la photo inclut le cadrage : aucun timeout JS, comme le scan QR", () => {
-    expect(BRIDGE_TIMEOUTS["llm.solvePhoto"]).toBe(0);
+  test("la photo a une échéance FINIE, au-dessus du cadrage natif (#1259)", () => {
+    // Le cadrage peut durer (plafond natif AWAIT_PHOTO_MS), mais un « 0 »
+    // laissait la promesse pendante pour toujours si le natif se taisait.
+    expect(BRIDGE_TIMEOUTS["llm.solvePhoto"]).toBe(PHOTO_TIMEOUT_MS);
+    expect(PHOTO_TIMEOUT_MS).toBeGreaterThan(NATIVE_WAIT_MS.photo + MAX_NATIVE_WAIT_MS);
     // La constante native existe : le fil du pont ne pend pas pour toujours.
     const bridge = readBridgeSource();
     expect(bridge).toContain("AWAIT_PHOTO_MS = 180_000L");

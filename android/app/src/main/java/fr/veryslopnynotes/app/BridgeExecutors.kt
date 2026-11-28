@@ -54,7 +54,15 @@ class BridgeExecutors {
         }
         holder.set(future)
         futures.add(future)
-        workerFor(method).execute(future)
+        try {
+            workerFor(method).execute(future)
+        } catch (t: Throwable) {
+            // Refus de la file (pont fermé) : la tâche ne tournera JAMAIS,
+            // donc `done()` ne la retirera pas. Sans ce retrait, le Future
+            // fantôme restait dans `futures` (et `inFlight`) pour toujours.
+            futures.remove(future)
+            throw t
+        }
         return future
     }
 

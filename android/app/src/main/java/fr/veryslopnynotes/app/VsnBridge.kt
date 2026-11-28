@@ -71,7 +71,6 @@ import fr.veryslopnynotes.data.parseSchoolQr
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.CountDownLatch
@@ -142,11 +141,11 @@ class VsnBridge(
     // répond même avec cinq lectures et deux appels LLM en vol) et une file
     // LLM à part (les opérations longues ne gèlent plus le pont).
     private val executors = BridgeExecutors()
-    private val cancelled: MutableSet<String> =
-        Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
-    /** Appels acceptés et pas encore terminés : un abandon ne vise que ceux-là. */
-    private val inFlight: MutableSet<String> =
-        Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+    /**
+     * Appels actifs : un abandon ne vise que ceux-là. Les appels différés
+     * (scan, permission réseau) y restent jusqu'à leur réponse réelle.
+     */
+    private val calls = BridgeCallLifecycle()
     /** Jeton réseau par appel : un abandon ou un timeout coupe la connexion en vol. */
     private val cancels: MutableMap<String, RequestCancellation> = ConcurrentHashMap()
     /** Future par appel : un logout ou une bascule coupe le fil, pas seulement son socket. */
@@ -318,6 +317,12 @@ class VsnBridge(
             pendingScanId = null
             pending
         } ?: return@registerForActivityResult
+        // WebView fermée, déconnexion ou abandon : ne garde pas le QR (secret)
+        // et libère l'appel sans répondre à une page qui n'attend plus.
+        if (calls.isCancelled(id)) {
+            resolve(id, JSONObject())
+            return@registerForActivityResult
+        }
         // #394 : le scan n'a PAS de délai JS (0 s) : une exception ici
         // laisserait la promesse PENDANTE pour toujours. Toute cause — un
         // `Error` compris — devient donc un rejet.
@@ -384,7 +389,6 @@ class VsnBridge(
         }
 
         override fun cancel(requestId: String, paramsJson: String) {
-            cancelled.remove(requestId)
             cancelRequest(paramsJson)
         }
     }
@@ -397,8 +401,15 @@ class VsnBridge(
         if (handleBridgeEarly(requestId, method, paramsJson, executors.isShutdown, earlySink)) {
             return
         }
-        cancelled.remove(requestId)
-        inFlight.add(requestId)
+        // Un identifiant déjà actif écraserait les entrées d'annulation et de
+        // Future du premier appel : le second est refusé, pas fusionné.
+        if (!calls.begin(requestId)) {
+            diagnosticState.record(method, "bad_request", null)
+            // Ne touche PAS à l'état du premier appel : cet identifiant lui
+            // appartient encore.
+            rejectEarly(requestId, "bad_request", "Appel déjà en cours.")
+            return
+        }
         // #404 : l'époque de session est capturée À L'ARRIVÉE de l'appel, pas
         // à son exécution : le travail part sur un autre fil, donc une écriture
         // demandée AVANT la purge de déconnexion peut être exécutée APRÈS.
@@ -416,10 +427,11 @@ class VsnBridge(
         work?.onCancel { cancellation.cancel() }
         // #393 : le LLM part sur SA file (bornée) : deux appels LLM simultanés
         // ne prennent plus les fils des appels ordinaires.
+        var deferred = false
         val future = try {
             executors.submit(method) {
                 try {
-                    if (cancelled.contains(requestId)) return@submit
+                    if (calls.isCancelled(requestId)) return@submit
                     if (work != null && !work.canSend()) throw StaleSessionRead()
                     // #394 : TOUT échec natif — un `Error` compris — devient un
                     // REJET. Sans ce filet, l'`Error` tuait le fil du worker
@@ -432,13 +444,17 @@ class VsnBridge(
                         } catch (_: org.json.JSONException) {
                             throw BridgeFailure("bad_request", "Paramètres illisibles.")
                         }
-                        // null = réponse différée (scan QR).
+                        // null = réponse différée (scan QR, permission réseau) :
+                        // l'appel RESTE actif jusqu'à sa réponse réelle, sinon
+                        // un abandon ou une déconnexion ne pourrait plus l'atteindre.
                         RequestScope.with(cancellation) {
                             val result = handle(requestId, method, params, epoch)
                             if (result != null) {
                                 noteDiagnosticOutcome(method, params, result)
                                 if (work != null && !work.canDeliver()) throw StaleSessionRead()
                                 deliver(requestId, method, epoch, result)
+                            } else {
+                                deferred = calls.defer(requestId)
                             }
                         }
                     }
@@ -448,15 +464,18 @@ class VsnBridge(
                         reject(requestId, failure.code, failure.message)
                     }
                 } finally {
+                    // Le fil est terminé dans TOUS les cas : Future et jeton
+                    // réseau ne servent plus. Un appel différé, lui, reste
+                    // ACTIF jusqu'à sa réponse réelle (annulation, abandon).
                     InFlight.finish(requestId)
-                    inFlight.remove(requestId)
-                    cancelled.remove(requestId)
                     cancels.remove(requestId)
                     futures.remove(requestId)
+                    if (!deferred) calls.finish(requestId)
                 }
             }
         } catch (t: Throwable) {
             InFlight.finish(requestId)
+            calls.finish(requestId)
             cancels.remove(requestId)
             throw t
         }
@@ -477,6 +496,9 @@ class VsnBridge(
      */
     private fun cancelInFlightWork(except: String?) {
         InFlight.cancelAll(except)
+        // Marque aussi les appels DIFFÉRÉS : leur réponse tardive ne doit ni
+        // écrire (permission) ni être livrée à une page qui a quitté l'écran.
+        calls.cancelAll(except)
         for ((id, future) in futures) {
             if (id != except) future.cancel(true)
         }
@@ -488,8 +510,8 @@ class VsnBridge(
     /**
      * Abandon JS (le JS a déjà lâché la promesse) : l'appel cible est marqué,
      * sa réponse native sera ignorée. Seuls les appels EN COURS sont visés
-     * (un appel déjà terminé n'a plus rien à abandonner) : le jeu `cancelled`
-     * ne grossit donc jamais.
+     * (un appel déjà terminé n'a plus rien à abandonner) : le jeu des
+     * abandons ne grossit donc jamais.
      */
     private fun cancelRequest(paramsJson: String) {
         val target = try {
@@ -500,8 +522,7 @@ class VsnBridge(
             // pas). Un abandon malformé n'est qu'un abandon raté.
             ""
         }
-        if (validBridgeId(target) && inFlight.contains(target)) {
-            cancelled.add(target)
+        if (validBridgeId(target) && calls.cancel(target)) {
             // Le travail continue dans la file : sans ce jeton, le socket
             // établissement restait ouvert jusqu'au timeout HTTP.
             cancels[target]?.cancel()
@@ -511,6 +532,9 @@ class VsnBridge(
     /** Fin de vie de la WebView : aucun fil ne survit à la rotation. */
     fun close() {
         InFlight.cancelAll()
+        // Les appels différés ne doivent pas écrire ni répondre après la
+        // destruction de leur WebView.
+        calls.cancelAll()
         for (cancellation in cancels.values) cancellation.cancel()
         for (future in futures.values) future.cancel(true)
         futures.clear()
@@ -1006,6 +1030,12 @@ class VsnBridge(
             pendingServerSave = null
             value
         } ?: return
+        // Appel abandonné ou pont fermé : aucune écriture après coup. La
+        // réponse (si la page vit encore) est ignorée, les entrées libérées.
+        if (calls.isCancelled(pending.requestId)) {
+            resolve(pending.requestId, JSONObject())
+            return
+        }
         if (!granted) {
             resolve(pending.requestId, JSONObject().put("ok", false).put("message", LOCAL_NETWORK_DENIED))
             return
@@ -1244,11 +1274,22 @@ class VsnBridge(
     }
 
     private fun resolve(requestId: String, result: JSONObject) {
-        if (cancelled.remove(requestId)) return
+        // `finish` rend true quand l'appel a été abandonné : sa réponse ne
+        // part pas, mais ses entrées sont libérées (y compris pour un différé).
+        if (calls.finish(requestId)) return
         postJs(
             "window.__vsnResolve(${JSONObject.quote(requestId)}, " +
                 "${JSONObject.quote(result.toString())})",
         )
+    }
+
+    /** Réponse précoce d'un identifiant qui appartient à un AUTRE appel. */
+    private fun rejectEarly(requestId: String, code: String, message: String) {
+        try {
+            postReject(requestId, code, message)
+        } catch (_: Throwable) {
+            // Même filet que `reject` : l'expiration JS reste le recours.
+        }
     }
 
     /**
@@ -1260,19 +1301,19 @@ class VsnBridge(
      * pendrait (#394). Le délai JS reste le filet de sécurité.
      */
     private fun reject(requestId: String, code: String, message: String) {
-        try {
-            if (cancelled.remove(requestId)) return
-            // Borné : aucune exception brute, aucun hôte, aucun secret.
-            val error = JSONObject()
-                .put("code", code)
-                .put("message", message.replace('\n', ' ').take(200))
-            postJs(
-                "window.__vsnReject(${JSONObject.quote(requestId)}, " +
-                    "${JSONObject.quote(error.toString())})",
-            )
-        } catch (_: Throwable) {
-            // Le rejet n'a pas pu partir : la promesse expirera côté JS.
-        }
+        if (calls.finish(requestId)) return
+        rejectEarly(requestId, code, message)
+    }
+
+    private fun postReject(requestId: String, code: String, message: String) {
+        // Borné : aucune exception brute, aucun hôte, aucun secret.
+        val error = JSONObject()
+            .put("code", code)
+            .put("message", message.replace('\n', ' ').take(200))
+        postJs(
+            "window.__vsnReject(${JSONObject.quote(requestId)}, " +
+                "${JSONObject.quote(error.toString())})",
+        )
     }
 
     private fun postJs(script: String) {

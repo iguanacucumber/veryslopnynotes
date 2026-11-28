@@ -82,3 +82,56 @@ fun handleBridgeEarly(
     }
     else -> false
 }
+
+/**
+ * État des appels d'un pont, PUR (le harnais de parité l'exécute).
+ *
+ * Un appel DIFFÉRÉ (scan QR, autorisation réseau local) reste ACTIF jusqu'à sa
+ * réponse réelle : sinon un abandon, une déconnexion ou `close()` ne
+ * pourraient plus l'atteindre, et sa réponse tardive écrirait après coup. Un
+ * identifiant déjà actif est refusé : deux appels ne partagent jamais les
+ * mêmes entrées d'annulation.
+ */
+class BridgeCallLifecycle {
+    private val lock = Any()
+    private val active = LinkedHashSet<String>()
+    private val cancelled = HashSet<String>()
+
+    /** true = l'appel entre ; false = cet identifiant est déjà en vol. */
+    fun begin(id: String): Boolean = synchronized(lock) {
+        cancelled.remove(id)
+        active.add(id)
+    }
+
+    /**
+     * L'appel répondra plus tard (hors de son fil). true = il reste actif
+     * pour sa réponse ; false = il a déjà été terminé, rien à attendre.
+     */
+    fun defer(id: String): Boolean = synchronized(lock) { id in active }
+
+    /** true = l'appel était actif et vient d'être abandonné. */
+    fun cancel(id: String): Boolean = synchronized(lock) {
+        if (id !in active) return false
+        cancelled.add(id)
+        true
+    }
+
+    /** true = l'appel avait été abandonné : sa réponse ne doit pas partir. */
+    fun finish(id: String): Boolean = synchronized(lock) {
+        active.remove(id)
+        cancelled.remove(id)
+    }
+
+    fun isCancelled(id: String): Boolean = synchronized(lock) { id in cancelled }
+
+    fun isActive(id: String): Boolean = synchronized(lock) { id in active }
+
+    /** Abandonne tout sauf [except] ; rend les identifiants visés. */
+    fun cancelAll(except: String? = null): Set<String> = synchronized(lock) {
+        val targets = active.filter { it != except }
+        cancelled.addAll(targets)
+        targets.toSet()
+    }
+
+    val activeCount: Int get() = synchronized(lock) { active.size }
+}
