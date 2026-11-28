@@ -94,7 +94,11 @@ describe("purge de déconnexion (#364)", () => {
     // Format : un fichier par ressource, en-tête (horodatage + requête) puis payload.
     const cache = readFileSync(CACHE, "utf8");
     expect(cache).toContain("\"cache_$resource.txt\"");
-    expect(cache).toContain("val head = \"$fetchedAt\\t${CachePolicy.normalizeQuery(query)}\"");
+    // La requête est normalisée UNE fois puis réutilisée pour l'en-tête et le
+    // nom de fichier : la forme disque ($fetchedAt<TAB>query, puis payload)
+    // reste identique.
+    expect(cache).toContain("val normalized = CachePolicy.normalizeQuery(query)");
+    expect(cache).toContain("val head = \"$fetchedAt\\t$normalized\"");
     expect(cache).toContain("\"$head\\n$payload\"");
   });
 

@@ -1,6 +1,7 @@
 package fr.veryslopnynotes.data
 
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -13,9 +14,17 @@ import java.util.concurrent.ConcurrentHashMap
  */
 private const val MAX_FILE_BYTES = CachePolicy.MAX_PAYLOAD_BYTES + 4096L
 
-private fun queryDigest(query: String): String {
+// Fin de l'en-tête "fetchedAt<TAB>query" : jamais dans un payload (refusé au
+// save). Une requête est bornée par le pont (200 caractères), donc 4 Kio
+// couvrent tout en-tête valide sans lire le payload.
+private const val HEADER_BYTES = 4096
+private const val NEWLINE: Byte = '\n'.code.toByte()
+
+// La requête est DÉJÀ normalisée par l'appelant : l'empreinte ne dépend que
+// de cette forme, jamais d'une seconde passe d'allocation.
+private fun queryDigest(normalizedQuery: String): String {
     val digest = MessageDigest.getInstance("SHA-256")
-        .digest(CachePolicy.normalizeQuery(query).toByteArray(Charsets.UTF_8))
+        .digest(normalizedQuery.toByteArray(Charsets.UTF_8))
     val out = StringBuilder(16)
     for (i in 0 until 8) {
         val b = digest[i].toInt() and 0xff
@@ -250,7 +259,10 @@ class FileCacheStore internal constructor(
     }
 
     private fun fileFor(resource: String, query: String): File =
-        File(dir, "cache_${resource}_${queryDigest(query)}.txt")
+        fileForNormalized(resource, CachePolicy.normalizeQuery(query))
+
+    private fun fileForNormalized(resource: String, normalizedQuery: String): File =
+        File(dir, "cache_${resource}_${queryDigest(normalizedQuery)}.txt")
 
     // Tous les fichiers de la ressource (hachés + ancien nom sans empreinte).
     private fun filesOf(resource: String): List<File> {
@@ -272,26 +284,74 @@ class FileCacheStore internal constructor(
      * Lit une entrée SANS jamais matérialiser un payload hors budget. Un
      * fichier trop gros (écrit par une version antérieure) est effacé : le
      * servir allouerait sa taille en mémoire.
+     *
+     * Une seule lecture d'octets pour l'en-tête ET le payload : la taille UTF-8
+     * du payload est le reste du fichier, jamais un toByteArray de contrôle qui
+     * doublerait l'allocation au démarrage (I16 : le cache reste borné).
      */
     private fun readEntry(file: File): DiskEntry? = try {
         if (file.length() > MAX_FILE_BYTES) {
             file.delete()
             null
         } else {
-            val text = file.readText()
-            val cut = text.indexOf('\n')
-            if (cut < 0) {
-                DiskEntry(null, null, "")
+            val bytes = file.readBytes()
+            if (bytes.size > MAX_FILE_BYTES) {
+                file.delete()
+                null
             } else {
-                val head = text.substring(0, cut)
-                val fetchedAt = head.substringBefore('\t').toLongOrNull()
-                val query = if (head.contains('\t')) head.substringAfter('\t', "") else null
-                val payload = text.substring(cut + 1)
-                if (payload.toByteArray(Charsets.UTF_8).size > CachePolicy.MAX_PAYLOAD_BYTES) {
+                val cut = bytes.indexOf(NEWLINE)
+                if (cut < 0) {
+                    DiskEntry(null, null, "")
+                } else {
+                    val payloadBytes = (bytes.size - cut - 1).toLong()
+                    if (payloadBytes > CachePolicy.MAX_PAYLOAD_BYTES) {
+                        file.delete()
+                        null
+                    } else {
+                        val head = String(bytes, 0, cut, Charsets.UTF_8)
+                        val fetchedAt = head.substringBefore('\t').toLongOrNull()
+                        val query = if (head.contains('\t')) head.substringAfter('\t', "") else null
+                        val payload = String(bytes, cut + 1, bytes.size - cut - 1, Charsets.UTF_8)
+                        DiskEntry(fetchedAt, query, payload)
+                    }
+                }
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * En-tête SEUL (horodatage + taille du payload) pour l'éviction : relire et
+     * décoder chaque payload du dossier à chaque écriture allouait tout le cache
+     * pour ne lire qu'un TTL et un nombre d'octets.
+     */
+    private fun readMeta(file: File): CacheInfo? = try {
+        val length = file.length()
+        if (length > MAX_FILE_BYTES) {
+            file.delete()
+            null
+        } else {
+            val head = ByteArray(minOf(length, HEADER_BYTES.toLong()).toInt())
+            FileInputStream(file).use { input ->
+                var read = 0
+                while (read < head.size) {
+                    val count = input.read(head, read, head.size - read)
+                    if (count <= 0) break
+                    read += count
+                }
+            }
+            val cut = head.indexOf(NEWLINE)
+            if (cut < 0) {
+                CacheInfo(file, length, null)
+            } else {
+                val payloadBytes = length - cut - 1
+                if (payloadBytes > CachePolicy.MAX_PAYLOAD_BYTES) {
                     file.delete()
                     null
                 } else {
-                    DiskEntry(fetchedAt, query, payload)
+                    val header = String(head, 0, cut, Charsets.UTF_8)
+                    CacheInfo(file, payloadBytes, header.substringBefore('\t').toLongOrNull())
                 }
             }
         }
@@ -314,8 +374,9 @@ class FileCacheStore internal constructor(
             }
             // ponytail: premiere ligne horodatage + requete, reste payload brut.
             // Upgrade: SQLite si requetes.
-            val head = "$fetchedAt\t${CachePolicy.normalizeQuery(query)}"
-            val target = fileFor(resource, query)
+            val normalized = CachePolicy.normalizeQuery(query)
+            val head = "$fetchedAt\t$normalized"
+            val target = fileForNormalized(resource, normalized)
             writeAtomic(target, "$head\n$payload")
             touch(target)
             enforceBudgets(resource, fetchedAt)
@@ -323,12 +384,9 @@ class FileCacheStore internal constructor(
     }
 
     private fun enforceBudgets(resource: String, now: Long) {
-        // Une seule lecture par fichier : taille, TTL et ordre LRU ensemble.
-        val infos = cacheFiles().mapNotNull { file ->
-            readEntry(file)?.let { entry ->
-                CacheInfo(file, entry.payload.toByteArray(Charsets.UTF_8).size.toLong(), entry.fetchedAt)
-            }
-        }
+        // En-tête seul par fichier : taille, TTL et ordre LRU ensemble, sans
+        // décoder les payloads qu'on ne sert pas.
+        val infos = cacheFiles().mapNotNull(::readMeta)
         for (info in infos) {
             if (!isFileOf(resource, info.file)) continue
             val fetchedAt = info.fetchedAt
@@ -348,7 +406,8 @@ class FileCacheStore internal constructor(
     }
 
     override fun load(resource: String, query: String): CachedEntry? = synchronized(lock) {
-        val f = fileFor(resource, query)
+        val normalized = CachePolicy.normalizeQuery(query)
+        val f = fileForNormalized(resource, normalized)
         if (!f.exists()) return@synchronized null
         val entry = readEntry(f) ?: return@synchronized null
         val fetchedAt = entry.fetchedAt ?: return@synchronized null
@@ -357,7 +416,9 @@ class FileCacheStore internal constructor(
         val stored = entry.query ?: return@synchronized null
         // L'empreinte a pu tomber sur une autre requête : on ne sert jamais la
         // réponse d'une requête différente.
-        if (CachePolicy.normalizeQuery(stored) != CachePolicy.normalizeQuery(query)) return@synchronized null
+        if (stored != normalized && CachePolicy.normalizeQuery(stored) != normalized) {
+            return@synchronized null
+        }
         touch(f)
         CachedEntry(entry.payload, fetchedAt, stored)
     }
