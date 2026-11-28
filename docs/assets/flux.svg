@@ -1,68 +1,191 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" role="img" aria-labelledby="titre desc">
   <title id="titre">Flux réseau de veryslopnynotes</title>
-  <desc id="desc">Le téléphone parle directement à l'établissement. Aucun serveur du projet ne voit la session. OpenRouter n'est contacté qu'avec ton accord, pour l'assistant facultatif.</desc>
+  <desc id="desc">Ton téléphone joint directement l'établissement. OpenRouter reste facultatif, avec ta clé. Au milieu du schéma, un emplacement de serveur barré : aucun serveur du projet ne voit la session.</desc>
   <defs>
     <linearGradient id="fond" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#10352c"/>
-      <stop offset="1" stop-color="#081d19"/>
+      <stop offset="0" stop-color="#0f3b31"/>
+      <stop offset="0.52" stop-color="#092521"/>
+      <stop offset="1" stop-color="#111a27"/>
     </linearGradient>
-    <radialGradient id="lueur" cx="0.18" cy="0.1" r="0.8">
-      <stop offset="0" stop-color="#2c8d73" stop-opacity="0.28"/>
-      <stop offset="1" stop-color="#2c8d73" stop-opacity="0"/>
+    <radialGradient id="lueur-tel" cx="0.09" cy="0.1" r="0.7">
+      <stop offset="0" stop-color="#2fba96" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#2fba96" stop-opacity="0"/>
     </radialGradient>
+    <radialGradient id="lueur-ecole" cx="0.98" cy="0.16" r="0.5">
+      <stop offset="0" stop-color="#4fa8ff" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#4fa8ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lueur-ia" cx="0.96" cy="0.94" r="0.5">
+      <stop offset="0" stop-color="#ffae4f" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#ffae4f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="vers-ecole" x1="280" y1="0" x2="892" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4fd1ad"/>
+      <stop offset="0.55" stop-color="#63c9dd"/>
+      <stop offset="1" stop-color="#72b7ff"/>
+    </linearGradient>
+    <linearGradient id="vers-ia" x1="280" y1="0" x2="892" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4fd1ad"/>
+      <stop offset="0.55" stop-color="#d8c77d"/>
+      <stop offset="1" stop-color="#ffb95c"/>
+    </linearGradient>
+    <linearGradient id="corps" x1="64" y1="118" x2="214" y2="338" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#123c32"/>
+      <stop offset="0.55" stop-color="#0b2822"/>
+      <stop offset="1" stop-color="#071a17"/>
+    </linearGradient>
+    <linearGradient id="ecran" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#081310"/>
+      <stop offset="1" stop-color="#030706"/>
+    </linearGradient>
+    <pattern id="grille" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#dff7ef" opacity="0.055"/>
+    </pattern>
+    <filter id="ombre" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#020b09" flood-opacity="0.45"/>
+    </filter>
+    <marker id="fleche-ecole" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M1 1 L11 6 L1 11 Z" fill="#72b7ff"/>
+    </marker>
+    <marker id="fleche-ia" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M1 1 L11 6 L1 11 Z" fill="#ffb95c"/>
+    </marker>
   </defs>
   <style>
     text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-    .titre { fill: #f4fbf8; font-size: 24px; font-weight: 650; }
-    .sous { fill: #a9c9c0; font-size: 17px; }
-    .etiq { fill: #8fd3c2; font-size: 16px; font-weight: 600; letter-spacing: 0.06em; }
-    .carte { fill: rgba(255, 255, 255, 0.055); stroke: rgba(255, 255, 255, 0.15); stroke-width: 1.5; }
-    .trait { fill: none; stroke: #5ab09b; stroke-width: 4; }
-    .pointille { fill: none; stroke: #8fd3c2; stroke-width: 3; stroke-dasharray: 9 11; opacity: 0.85; animation: flux 1.3s linear infinite; }
-    .paquet { fill: #d3f5ea; }
-    @keyframes flux { to { stroke-dashoffset: -20; } }
+    .nom { fill: #f2fbf8; font-size: 20px; font-weight: 650; }
+    .precision { fill: #aacbc2; font-size: 14.5px; }
+    .precision-tel { fill: #a9d9cb; }
+    .titre-schema { fill: #d9efe8; font-size: 14px; font-weight: 600; }
+    .etiq { font-size: 12.5px; font-weight: 600; letter-spacing: 0.14em; }
+    .etiq-ecole { fill: #8ecaff; }
+    .etiq-ia { fill: #ffd18a; }
+    .etiq-tel { fill: #84e3c7; }
+    .casing { fill: none; stroke: #051512; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }
+    .route { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+    .pointille { stroke-dasharray: 12 10; animation: flux 1.6s linear infinite; }
+    @keyframes flux { to { stroke-dashoffset: -22; } }
     @media (prefers-reduced-motion: reduce) {
-      .pointille, .paquet { animation: none; }
+      .pointille { animation: none; }
       .paquet { display: none; }
     }
   </style>
 
   <rect width="1200" height="430" rx="32" fill="url(#fond)"/>
-  <rect width="1200" height="430" rx="32" fill="url(#lueur)"/>
+  <rect width="1200" height="430" rx="32" fill="url(#lueur-tel)"/>
+  <rect width="1200" height="430" rx="32" fill="url(#lueur-ecole)"/>
+  <rect width="1200" height="430" rx="32" fill="url(#lueur-ia)"/>
+  <rect width="1200" height="430" rx="32" fill="url(#grille)"/>
 
-  <text x="44" y="46" class="etiq">FLUX RÉSEAU</text>
+  <g aria-hidden="true">
+    <line x1="44" y1="40" x2="66" y2="40" stroke="#4fd1ad" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="44" cy="40" r="3.5" fill="#4fd1ad"/>
+    <circle cx="66" cy="40" r="3.5" fill="#4fd1ad" fill-opacity="0.45"/>
+  </g>
+  <text x="80" y="45" class="titre-schema">Flux réseau</text>
 
-  <rect x="44" y="86" width="252" height="258" rx="26" class="carte"/>
-  <rect x="86" y="120" width="64" height="104" rx="14" fill="none" stroke="#5ab09b" stroke-width="3"/>
-  <line x1="106" y1="137" x2="130" y2="137" stroke="#5ab09b" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="118" cy="208" r="4" fill="#5ab09b"/>
-  <text x="86" y="266" class="titre">Ton téléphone</text>
-  <text x="86" y="298" class="sous">session et clé</text>
-  <text x="86" y="322" class="sous">chiffrées sur l'appareil</text>
+  <!-- Téléphone -->
+  <g filter="url(#ombre)">
+    <rect x="64" y="118" width="150" height="220" rx="34" fill="url(#corps)" stroke="#58c7aa" stroke-width="2"/>
+    <rect x="66" y="120" width="146" height="216" rx="32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1"/>
+    <rect x="61" y="168" width="3" height="26" rx="1.5" fill="#58c7aa" fill-opacity="0.75"/>
+    <rect x="61" y="204" width="3" height="15" rx="1.5" fill="#58c7aa" fill-opacity="0.45"/>
+    <rect x="72" y="126" width="134" height="204" rx="26" fill="url(#ecran)" stroke="#ffffff" stroke-opacity="0.06"/>
+    <rect x="128" y="134" width="32" height="7" rx="3.5" fill="#000000"/>
+    <circle cx="154" cy="137.5" r="1.4" fill="#58c7aa" fill-opacity="0.45"/>
 
-  <rect x="846" y="62" width="310" height="148" rx="26" class="carte"/>
-  <path d="M878 118 L910 94 L942 118 V144 H878 Z" fill="none" stroke="#5ab09b" stroke-width="3" stroke-linejoin="round"/>
-  <rect x="902" y="122" width="16" height="22" rx="2" fill="none" stroke="#5ab09b" stroke-width="3"/>
-  <text x="948" y="112" class="titre">Ton établissement</text>
-  <text x="948" y="142" class="sous">Pronote, via QR/PIN</text>
+    <!-- écran : accueil de l'app -->
+    <circle cx="88" cy="157" r="7" fill="#4fd1ad"/>
+    <path d="M88 153.5 L91 156 V160 H85 V156 Z" fill="#071a17"/>
+    <line x1="101" y1="153" x2="156" y2="153" stroke="#f2fbf8" stroke-opacity="0.9" stroke-width="4" stroke-linecap="round"/>
+    <line x1="101" y1="161" x2="132" y2="161" stroke="#f2fbf8" stroke-opacity="0.35" stroke-width="3" stroke-linecap="round"/>
 
-  <rect x="846" y="252" width="310" height="120" rx="26" class="carte"/>
-  <path d="M886 318 a16 16 0 0 1 4-31 22 22 0 0 1 42-4 18 18 0 0 1 2 35 Z" fill="none" stroke="#5ab09b" stroke-width="3" stroke-linejoin="round"/>
-  <text x="960" y="298" class="titre">OpenRouter</text>
-  <text x="960" y="326" class="sous">seulement avec ton accord</text>
+    <rect x="82" y="178" width="114" height="46" rx="11" fill="#59431a"/>
+    <rect x="88" y="183" width="3" height="36" rx="1.5" fill="#f0c879"/>
+    <line x1="97" y1="191" x2="160" y2="191" stroke="#fff8ea" stroke-opacity="0.9" stroke-width="4" stroke-linecap="round"/>
+    <line x1="97" y1="201" x2="142" y2="201" stroke="#fff8ea" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="101" cy="213" r="2.2" fill="#f0c879"/>
+    <line x1="107" y1="213" x2="128" y2="213" stroke="#fff8ea" stroke-opacity="0.35" stroke-width="2.5" stroke-linecap="round"/>
 
-  <path d="M296 185 C 470 170, 650 130, 846 138" class="trait"/>
-  <circle cx="0" cy="0" r="5" class="paquet" opacity="0">
-    <set attributeName="opacity" to="1" begin="0s" fill="freeze"/>
-    <animateMotion dur="4s" repeatCount="indefinite" path="M296 185 C 470 170, 650 130, 846 138"/>
-  </circle>
-  <text x="571" y="116" text-anchor="middle" class="etiq">CONNEXION DIRECTE</text>
+    <rect x="82" y="232" width="114" height="36" rx="11" fill="#2c1c43"/>
+    <rect x="88" y="237" width="3" height="26" rx="1.5" fill="#b58cff"/>
+    <line x1="97" y1="245" x2="152" y2="245" stroke="#f4ecff" stroke-opacity="0.85" stroke-width="4" stroke-linecap="round"/>
+    <line x1="97" y1="255" x2="134" y2="255" stroke="#f4ecff" stroke-opacity="0.4" stroke-width="3" stroke-linecap="round"/>
 
-  <path d="M296 280 C 480 320, 650 320, 846 312" class="pointille"/>
-  <text x="571" y="352" text-anchor="middle" class="etiq">TA CLÉ, TES CRÉDITS</text>
+    <rect x="82" y="284" width="114" height="28" rx="14" fill="#ffffff" fill-opacity="0.055" stroke="#ffffff" stroke-opacity="0.07"/>
+    <rect x="89" y="290" width="22" height="16" rx="8" fill="#4fd1ad" fill-opacity="0.16"/>
+    <path d="M96 300 L100 296.5 L104 300 V303.5 H96 Z" fill="none" stroke="#84e3c7" stroke-width="1.4" stroke-linejoin="round"/>
+    <line x1="121" y1="296" x2="127" y2="296" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="121" y1="300" x2="127" y2="300" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="141" cy="297" r="2.2" fill="none" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1.3"/>
+    <path d="M137.5 303 A3.8 3.8 0 0 1 144.5 303" fill="none" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1.3"/>
+    <line x1="154" y1="296" x2="160" y2="296" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="154" y1="300" x2="160" y2="300" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1.5" stroke-linecap="round"/>
+  </g>
+  <g aria-hidden="true">
+    <circle cx="200" cy="329" r="13" fill="#0b2621" stroke="#4fd1ad" stroke-width="2"/>
+    <rect x="195" y="327" width="11" height="8" rx="2" fill="none" stroke="#84e3c7" stroke-width="1.7"/>
+    <path d="M197.2 327 V324.5 A3.2 3.2 0 0 1 203.8 324.5 V327" fill="none" stroke="#84e3c7" stroke-width="1.7" stroke-linecap="round"/>
+  </g>
+  <text x="64" y="372" class="nom">Ton téléphone</text>
+  <text x="64" y="395" class="precision precision-tel">session + clé chiffrées</text>
 
-  <rect x="462" y="190" width="276" height="46" rx="23" fill="#0b2621" stroke="rgba(255, 255, 255, 0.16)" stroke-width="1.5"/>
-  <circle cx="488" cy="213" r="10" fill="none" stroke="#a9c9c0" stroke-width="2"/>
-  <line x1="481" y1="220" x2="495" y2="206" stroke="#a9c9c0" stroke-width="2" stroke-linecap="round"/>
-  <text x="510" y="219" fill="#d6e9e2" font-size="16" font-weight="550">aucun serveur du projet</text>
+  <!-- Routes -->
+  <g aria-hidden="true">
+    <path d="M214 228 H390" class="casing"/>
+    <path d="M390 228 L473 145 H892" class="casing"/>
+    <path d="M390 228 L473 311 H892" class="casing"/>
+    <path d="M214 228 H390" fill="none" stroke="#4fd1ad" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="214" cy="228" r="3.5" fill="#4fd1ad"/>
+    <path d="M390 228 L473 145 H892" class="route" stroke="url(#vers-ecole)" marker-end="url(#fleche-ecole)"/>
+    <path d="M390 228 L473 311 H892" class="route pointille" stroke="url(#vers-ia)" marker-end="url(#fleche-ia)"/>
+  </g>
+  <text x="682" y="126" text-anchor="middle" class="etiq etiq-ecole">CONNEXION DIRECTE</text>
+  <text x="682" y="338" text-anchor="middle" class="etiq etiq-ia">TA CLÉ, TES CRÉDITS</text>
+
+  <!-- Paquets -->
+  <g class="paquet" aria-hidden="true">
+    <circle cx="0" cy="0" r="8" fill="#72b7ff" opacity="0.22">
+      <animateMotion dur="4.2s" repeatCount="indefinite" path="M390 228 L473 145 H892"/>
+    </circle>
+    <circle cx="0" cy="0" r="3.6" fill="#dceeff">
+      <animateMotion dur="4.2s" repeatCount="indefinite" path="M390 228 L473 145 H892"/>
+    </circle>
+  </g>
+  <g class="paquet" aria-hidden="true">
+    <circle cx="0" cy="0" r="8" fill="#ffb95c" opacity="0.22">
+      <animateMotion dur="4.2s" begin="-1.4s" repeatCount="indefinite" path="M390 228 L473 311 H892"/>
+    </circle>
+    <circle cx="0" cy="0" r="3.6" fill="#ffe4b8">
+      <animateMotion dur="4.2s" begin="-1.4s" repeatCount="indefinite" path="M390 228 L473 311 H892"/>
+    </circle>
+  </g>
+
+  <!-- Aucun serveur -->
+  <g aria-hidden="true">
+    <rect x="572" y="176" width="56" height="64" rx="9" fill="#ff8f7a" fill-opacity="0.05" stroke="#ff8f7a" stroke-width="2" stroke-dasharray="5 5"/>
+    <line x1="584" y1="192" x2="616" y2="192" stroke="#ff8f7a" stroke-width="2" stroke-dasharray="4 4" opacity="0.85"/>
+    <line x1="584" y1="208" x2="616" y2="208" stroke="#ff8f7a" stroke-width="2" stroke-dasharray="4 4" opacity="0.85"/>
+    <line x1="584" y1="224" x2="616" y2="224" stroke="#ff8f7a" stroke-width="2" stroke-dasharray="4 4" opacity="0.85"/>
+    <line x1="560" y1="164" x2="640" y2="252" stroke="#ff8f7a" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <text x="600" y="274" text-anchor="middle" class="etiq" fill="#ffb3a2">AUCUN SERVEUR</text>
+  <text x="600" y="292" text-anchor="middle" class="etiq" fill="#ffb3a2" opacity="0.8">DU PROJET</text>
+
+  <!-- Établissement -->
+  <circle cx="936" cy="145" r="27" fill="#4fa8ff" fill-opacity="0.1" stroke="#6cb3ff" stroke-width="1.5"/>
+  <g transform="translate(936 145)">
+    <path d="M-11 0 L0 -10 L11 0 V12 H-11 Z" fill="none" stroke="#8ecaff" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M-3.5 3 H3.5 V12 H-3.5 Z" fill="none" stroke="#8ecaff" stroke-width="2.2" stroke-linejoin="round"/>
+  </g>
+  <text x="976" y="138" class="nom">Ton établissement</text>
+  <text x="976" y="161" class="precision">Pronote, via QR/PIN</text>
+
+  <!-- OpenRouter -->
+  <circle cx="936" cy="311" r="27" fill="#ffae4f" fill-opacity="0.1" stroke="#ffbf72" stroke-width="1.5"/>
+  <g transform="translate(936 311) scale(1.15) translate(-12 -11)">
+    <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" fill="none" stroke="#ffd18a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="976" y="304" class="nom">OpenRouter</text>
+  <text x="976" y="327" class="precision">seulement avec ton accord</text>
 </svg>
