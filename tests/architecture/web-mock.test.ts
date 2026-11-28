@@ -15,10 +15,11 @@ const CLIENT = join(import.meta.dir, "..", "..", "web", "src", "bridge", "client
 const BUNDLE = join(import.meta.dir, "..", "..", "android", "app", "src", "main", "assets", "web");
 
 /**
- * Marqueurs du module factice : des CHAÎNES du source, que le minificateur
- * préserve, et introuvables ailleurs dans l'app.
+ * Marqueurs des modules factices : des CHAÎNES du source, que le minificateur
+ * préserve, et introuvables ailleurs dans l'app. La clé de scénario vient de
+ * `mock-scenario.ts`, importé par le seul `mock.ts`.
  */
-const MARQUEURS = ["DUPONT", "méthode factice inconnue", "demo.school.invalid"];
+const MARQUEURS = ["DUPONT", "méthode factice inconnue", "demo.school.invalid", "vsn:demo:scenario"];
 
 function fichiers(dir: string): string[] {
   const out: string[] = [];

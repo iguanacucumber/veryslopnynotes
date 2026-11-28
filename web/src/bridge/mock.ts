@@ -4,6 +4,7 @@
 import {
   ADD_PHOTO_REPLY,
   CLEARED_MANUAL,
+  DEMO_NOW,
   DEMO_QR,
   EXERCISES,
   FIXTURES as fixtures,
@@ -40,6 +41,8 @@ import type {
   TeacherThread,
   TextSizeChoice,
 } from "./types";
+import { BridgeCallError } from "./types";
+import { DEMO_SLOW_MS, scenarioFromWindow, type DemoScenario } from "./mock-scenario";
 import { parseTextSize } from "../lib/textScale";
 import {
   AI_AGE_ATTESTATION_REQUIRED,
@@ -47,8 +50,6 @@ import {
   AI_CONSENT_VERSION,
   aiConsentGranted,
 } from "../features/assistant/consent";
-
-const now = Date.now();
 
 let settings: SettingsSnapshot = INITIAL_SETTINGS;
 
@@ -65,6 +66,53 @@ let prefs: SubjectPref[] = INITIAL_PREFS;
 let teacherThread: TeacherThread = { subject: "", messages: [] };
 
 const sessions: SessionStatus = { state: "restored" };
+
+/** Scénario forcé par un test ; `null` rend la main à l'URL/localStorage. */
+let forcedScenario: DemoScenario | null = null;
+/** Une session rouverte (démo ou appairage) lève le scénario `expired`. */
+let sessionRecovered = false;
+
+/** Force un scénario pour un test ; `null` restaure la résolution d'URL. */
+export function setMockScenario(scenario: DemoScenario | null): void {
+  forcedScenario = scenario;
+  sessionRecovered = false;
+}
+
+/** Scénario effectif : override de test, puis query d'URL, puis localStorage. */
+export function mockScenario(): DemoScenario {
+  if (sessionRecovered) return "normal";
+  if (forcedScenario) return forcedScenario;
+  return scenarioFromWindow(typeof window === "undefined" ? null : window);
+}
+
+type ScenarioFailure = { message: string; cause: "offline" | "other" };
+
+function scenarioFailure(scenario: DemoScenario): ScenarioFailure | null {
+  if (scenario === "error") {
+    return { message: "Lecture impossible (démo).", cause: "other" };
+  }
+  if (scenario === "offline") {
+    return { message: "Hors-ligne : données de démonstration indisponibles.", cause: "offline" };
+  }
+  return null;
+}
+
+function expired(): never {
+  throw new BridgeCallError("auth_required", "Session expirée (démo).");
+}
+
+/** Une ressource vide garde ses métadonnées mais perd ses éléments. */
+function emptyResource(key: ResourceKey): unknown {
+  if (key === "capabilities" || key === "profile") return fixtures[key];
+  const body = fixtures[key];
+  if (typeof body !== "object" || body === null) return body;
+  if (!Array.isArray((body as { items?: unknown }).items)) return body;
+  return { ...(body as Record<string, unknown>), items: [] };
+}
+
+function cachedMiss(): ResourceResult {
+  return { payload: null, fetchedAt: 0, stale: false, partial: false, error: null };
+}
 
 /** Décalage en semaines entre `weekStart` et la semaine des fixtures. */
 function timetableWeeks(query: string | undefined): number {
@@ -96,14 +144,50 @@ function timetableFor(query: string | undefined): unknown {
   };
 }
 
-function resource(key: ResourceKey, query?: string): ResourceResult {
-  const body = key === "timetable" ? timetableFor(query) : fixtures[key];
+function resource(key: ResourceKey, query?: string, scenario = mockScenario()): ResourceResult {
+  if (scenario === "expired") expired();
+  const failure = key === "capabilities" ? null : scenarioFailure(scenario);
+  if (failure) {
+    return {
+      payload: null,
+      fetchedAt: 0,
+      stale: false,
+      partial: false,
+      error: failure.message,
+      cause: failure.cause,
+    };
+  }
+  const source = scenario === "empty" ? emptyResource(key) : fixtures[key];
+  const body = key === "timetable" && scenario !== "empty" ? timetableFor(query) : source;
   const payload = JSON.stringify(body);
-  return { payload, fetchedAt: now, stale: false, partial: false, error: null };
+  return { payload, fetchedAt: DEMO_NOW, stale: false, partial: false, error: null };
 }
+
+/** En scénario, le cache est toujours absent : l'écran doit montrer l'état
+ *  demandé (attente, vide, erreur) au lieu d'un payload de démonstration. */
+function cachedResource(key: ResourceKey, query: string | undefined, scenario: DemoScenario): ResourceResult {
+  if (scenario === "expired") expired();
+  if (scenario !== "normal") return cachedMiss();
+  return resource(key, query, scenario);
+}
+
+/** Lectures dont le scénario `slow` ralentit la réponse (jamais le cache). */
+const SLOW_METHODS = new Set([
+  "resources.load",
+  "resources.sync",
+  "messages.list",
+  "messages.thread",
+  "lessons.list",
+  "revision.list",
+  "profile.me",
+]);
 
 export async function mockCall<T>(method: string, params: unknown): Promise<T> {
   const p = (params ?? {}) as Record<string, unknown>;
+  const scenario = mockScenario();
+  if (scenario === "slow" && SLOW_METHODS.has(method)) {
+    await new Promise((r) => setTimeout(r, DEMO_SLOW_MS));
+  }
   await new Promise((r) => setTimeout(r, 40));
   const ok = <V>(value: V): Promise<V> => Promise.resolve(value as V);
   switch (method) {
@@ -135,6 +219,9 @@ export async function mockCall<T>(method: string, params: unknown): Promise<T> {
       return ok({ ok: true }) as Promise<T>;
     case "session.status":
     case "session.restore":
+      if (scenario === "offline") {
+        return ok({ state: "offline", message: "Téléphone hors-ligne (démo)." }) as Promise<T>;
+      }
       return ok(sessions) as Promise<T>;
     case "session.logout":
       sessions.state = "no_session";
@@ -166,47 +253,72 @@ export async function mockCall<T>(method: string, params: unknown): Promise<T> {
       const result: PairResult = pair.handle && pair.pin
         ? { ok: true }
         : { ok: false, code: "bad_request", message: "PIN requis" };
-      if (result.ok) sessions.state = "restored";
+      if (result.ok) {
+        sessions.state = "restored";
+        if (scenario === "expired") sessionRecovered = true;
+      }
       return ok(result) as Promise<T>;
     }
     case "pairing.pairDemo": {
       // Le pont factice n'a pas d'établissement : la démo ouvre la session
       // factice.
       sessions.state = "restored";
+      if (scenario === "expired") sessionRecovered = true;
       return ok({ ok: true }) as Promise<T>;
     }
     case "pairing.cancel":
       return ok({ ok: true }) as Promise<T>;
-    case "resources.cached":
+    case "resources.cached": {
+      const params = p as unknown as ResourceParams;
+      return ok(cachedResource(params.key, params.query, scenario)) as Promise<T>;
+    }
     case "resources.load": {
       const params = p as unknown as ResourceParams;
-      return ok(resource(params.key, params.query)) as Promise<T>;
+      return ok(resource(params.key, params.query, scenario)) as Promise<T>;
     }
     case "resources.sync":
-      return ok({ ...resource("grades"), stale: false }) as Promise<T>;
+      return ok({ ...resource("grades", undefined, scenario), stale: false }) as Promise<T>;
     case "resources.invalidate":
       return ok({ ok: true }) as Promise<T>;
     case "capabilities.load":
     case "capabilities.refresh":
       return ok({ tabs: (fixtures.capabilities as { items: { tabs: string[] } }).items.tabs }) as Promise<T>;
     case "news.item":
-      return ok({ body: newsBodies[String(p["id"])] ?? "" }) as Promise<T>;
+      return ok({
+        body: scenario === "empty" ? "" : newsBodies[String(p["id"])] ?? "",
+      }) as Promise<T>;
     case "assignments.toggle": {
-      const items = (fixtures.assignments as { items: Array<{ id: string; done: boolean }> }).items;
+      const items = scenario === "empty"
+        ? []
+        : (fixtures.assignments as { items: Array<{ id: string; done: boolean }> }).items;
       const found = items.find((a) => a.id === p["id"]);
       if (found) found.done = Boolean(p["done"]);
       return ok({ ok: Boolean(found) }) as Promise<T>;
     }
     case "assignments.attachment":
       return ok({ ok: true }) as Promise<T>;
-    case "messages.list":
+    case "messages.list": {
+      if (scenario === "expired") expired();
+      const failure = scenarioFailure(scenario);
+      if (failure) {
+        return ok({ payload: null, error: failure.message, cause: failure.cause }) as Promise<T>;
+      }
+      const discussions = fixtures.discussions as { items: unknown[] };
       return ok({
-        payload: JSON.stringify(fixtures.discussions),
-        fetchedAt: now,
+        payload: JSON.stringify(scenario === "empty" ? { ...discussions, items: [] } : discussions),
+        fetchedAt: DEMO_NOW,
         stale: false,
       }) as Promise<T>;
+    }
     case "messages.thread": {
-      const all = (threads[String(p["id"])] ?? { items: [] }) as { items: unknown[] };
+      if (scenario === "expired") expired();
+      const failure = scenarioFailure(scenario);
+      if (failure) {
+        return ok({ payload: null, error: failure.message }) as Promise<T>;
+      }
+      const all = (scenario === "empty" ? { items: [] } : threads[String(p["id"])] ?? { items: [] }) as {
+        items: unknown[];
+      };
       const before = typeof p["before"] === "number" ? p["before"] : all.items.length;
       const start = Math.max(0, Math.min(before, all.items.length) - 50);
       return ok({
@@ -219,9 +331,10 @@ export async function mockCall<T>(method: string, params: unknown): Promise<T> {
     }
     case "messages.enrich": {
       const ids = new Set(Array.isArray(p["ids"]) ? (p["ids"] as string[]) : []);
-      const items = (fixtures.discussions as { items: Array<{ id: string; lastMessageAt?: string }> }).items.filter(
-        (d) => ids.has(d.id),
-      );
+      const source = scenario === "empty"
+        ? []
+        : (fixtures.discussions as { items: Array<{ id: string; lastMessageAt?: string }> }).items;
+      const items = source.filter((d) => ids.has(d.id));
       return ok({ payload: JSON.stringify({ discussions: items }) }) as Promise<T>;
     }
     case "messages.reply":
@@ -230,7 +343,9 @@ export async function mockCall<T>(method: string, params: unknown): Promise<T> {
     case "messages.delete":
       return ok({ ok: true }) as Promise<T>;
     case "messages.recipients":
-      return ok({ payload: JSON.stringify(recipients) }) as Promise<T>;
+      return ok({
+        payload: JSON.stringify(scenario === "empty" ? { ...recipients, items: [] } : recipients),
+      }) as Promise<T>;
     case "settings.get":
       return ok(settings) as Promise<T>;
     case "settings.localNetwork":
@@ -310,7 +425,7 @@ export async function mockCall<T>(method: string, params: unknown): Promise<T> {
         subject,
         title,
         text,
-        createdAt: existing?.createdAt ?? new Date().toISOString(),
+        createdAt: existing?.createdAt ?? new Date(DEMO_NOW).toISOString(),
       };
       lessons = existing ? lessons.map((item) => (item.id === note.id ? note : item)) : [note, ...lessons];
       settings = { ...settings, lessonSubjects: [...new Set(lessons.map((item) => item.subject))] };
@@ -537,8 +652,12 @@ export async function mockCall<T>(method: string, params: unknown): Promise<T> {
       return ok({ sheet: revisions.find((s) => (s as { id: string }).id === p["id"]) ?? null }) as Promise<T>;
     case "revision.exportPdf":
       return ok({ ok: true }) as Promise<T>;
-    case "profile.me":
+    case "profile.me": {
+      if (scenario === "expired") expired();
+      const failure = scenarioFailure(scenario);
+      if (failure) throw new BridgeCallError("unavailable", failure.message);
       return ok({ payload: JSON.stringify({ user: (fixtures.profile as { items: unknown }).items }) }) as Promise<T>;
+    }
     case "profile.photo":
       return ok({ dataUrl: null }) as Promise<T>;
     case "bridge.cancel":

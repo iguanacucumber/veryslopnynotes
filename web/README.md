@@ -35,6 +35,77 @@ téléphone ni session Pronote. Il est **développement seul** (#423) : le build
 production ne l'embarque pas, et un pont natif absent y est un échec bruyant
 (aucune école fictive servie en silence).
 
+### Scénarios de démonstration
+
+Le pont factice couvre les états utiles aux captures et aux tests. Il ne sert
+que `bun run dev:web` et les harnais Playwright : le bundle de l'APK ne
+l'importe jamais (voir plus bas).
+
+| Scénario | Effet |
+| --- | --- |
+| `normal` | données de démonstration complètes (défaut) |
+| `empty` | ressources et messagerie vides ; les onglets restent disponibles |
+| `error` | lectures en erreur (`cause: other`), sans payload |
+| `offline` | lectures hors-ligne (`cause: offline`) et session annoncée hors-ligne |
+| `slow` | cache absent, lectures retardées de `DEMO_SLOW_MS` (1,2 s) |
+| `expired` | les lectures répondent 401 (`auth_required`) ; la reconnexion démo rétablit la session |
+
+Le profil et les capacités restent servis (la navigation garde ses onglets) ;
+le cahier de cours et les fiches de révision restent locaux, hors scénario.
+
+Forcer un scénario, au choix :
+
+- **URL** : `http://localhost:5173/?demo=empty#/grades`. La query placée après
+  le hash (`#/grades?demo=empty`) est aussi reconnue.
+- **localStorage** : `localStorage.setItem("vsn:demo:scenario", "offline")`
+  puis recharger. Supprimer la clé (ou `?demo=normal`) revient à `normal`.
+- **Tests** : `setMockScenario("empty")` ; `setMockScenario(null)` rend la main
+  à l'URL. La query prime sur le stockage ; une valeur inconnue est ignorée.
+
+Les données sont **figées** sur la semaine du lundi 19 octobre 2026
+(`DEMO_NOW`, avant le premier cours). Aucun horodatage du pont ne dépend de
+`Date.now()` : les captures Playwright fixent l'horloge et les tests
+comparent deux lectures identiques. Seul `weekStart` recale l'emploi du temps
+sur la semaine demandée.
+
+### Routes
+
+Toutes les routes sont des routes `HashRouter` (`#/chemin`).
+
+| Route | Écran |
+| --- | --- |
+| `/` | accueil (notes, devoirs, emploi du temps) |
+| `/calendar` | emploi du temps |
+| `/grades` | notes et moyennes |
+| `/tasks` | devoirs |
+| `/profile` | profil et comptes |
+| `/settings` | réglages |
+| `/help` | aide |
+| `/about`, `/licenses` | à propos et licences |
+| `/messages` | messagerie |
+| `/messages/new` | nouvelle discussion |
+| `/messages/:id` | fil de discussion |
+| `/attendance` | vie scolaire (absences, retards) |
+| `/sanctions` | sanctions |
+| `/news` | actualités |
+| `/canteen` | cantine |
+| `/alerts` | alertes de sécurité |
+| `/revision-sheets` | fiches de révision |
+| `/course-notes` | cahier de cours |
+| `/prof` | professeur IA |
+| `/fiches`, `/cahier` | alias vers les deux écrans ci-dessus |
+| `/pairing` | appairage, hors de la coquille |
+
+### Hors production
+
+`client.ts` n'importe le pont factice que dans la branche
+`import.meta.env.DEV`, par un import dynamique. `web/vite.config.ts` force
+`NODE_ENV=production` pour tout build, et
+`tests/architecture/web-mock.test.ts` relit le bundle réellement embarqué
+(`android/app/src/main/assets/web/`) : les marqueurs `DUPONT`, `méthode
+factice inconnue`, `demo.school.invalid` et `vsn:demo:scenario` doivent en
+être absents. `bun run build:web` est donc la preuve, pas la promesse.
+
 ## Structure
 
 - `src/App.tsx` : routes (HashRouter) chargées à la demande (`lazy` + `Suspense`), porte de session ; `src/routes/*.tsx` : un écran par route.
