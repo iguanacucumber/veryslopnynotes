@@ -632,16 +632,6 @@ export async function scrapePage(
 }
 
 /**
- * Matière de l'OUVRAGE, prise sur la page sommaire : le titre de la page
- * résolue (« Activités | … ») ne nomme pas la matière, et la fiche d'ouvrage
- * précis s'en sert pour refuser un manuel d'une autre discipline (fail-closed).
- */
-async function manualBookSubject(html: string): Promise<string | null> {
-  const { ogTitle, title } = await extractHtml(html, { maxTextChars: 0 });
-  return ogTitle || title || null;
-}
-
-/**
  * Page du sommaire qui contient `requested`, à partir de l'état initial déjà
  * extrait. Le slug vient d'un contenu EXTERNE : seuls `page/<chiffres>` sont
  * acceptés, et l'URL est reconstruite sur l'origine déjà validée. Un slug
