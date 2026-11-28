@@ -53,6 +53,15 @@ describe("web a11y et régression visuelle — câblage", () => {
     expect(PKG.devDependencies["axe-core"]).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
+  test("le port preview est surchargeable pour deux runs concurrents", () => {
+    const smoke = read("agents/runtime/web-smoke.ts");
+    for (const source of [CONFIG, smoke]) {
+      expect(source).toContain('process.env["VSN_WEB_PORT"]');
+    }
+    // Aucune URL de preview figée ne doit rester hors de la constante.
+    expect(CONFIG).not.toContain("127.0.0.1:4173");
+  });
+
   test("la config fixe viewport, moteur, horloge et rendu de police", () => {
     expect(CONFIG).toContain("testDir: import.meta.dirname");
     // Suffixe `.pw.ts` : `bun test` ne doit pas ramasser les specs Playwright.
