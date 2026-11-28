@@ -1,4 +1,4 @@
-.PHONY: help check check-run check-fast coverage watch lint audit typecheck unit architecture contracts android-compile web web-typecheck web-build web-test web-smoke runServer buildDebugApk buildRelApk updateApkToPhone build shot papillonRef
+.PHONY: help check check-run check-fast coverage dev watch lint audit typecheck unit architecture contracts android-compile web web-typecheck web-build web-test web-smoke runServer buildDebugApk buildRelApk updateApkToPhone build shot papillonRef
 
 # `##` est la description lue par `make help` : la ligne de cible reste la
 # source unique, sans table à maintenir.
@@ -46,9 +46,14 @@ coverage: ## couverture Bun + JaCoCo et seuil (hors gate)
 	bun run agents/runtime/coverage.ts report
 	bun run agents/runtime/coverage.ts check
 
-# `T=<fichier>` cible un test ; séquentiel exprès.
+# Interface web avec le pont factice (web/src/bridge/mock.ts), sans téléphone.
+dev: ## interface web + pont factice, sans téléphone
+	bun run dev:web
+
+# `T=<fichier>` cible un test. `--parallel` : 190 fichiers en série coûtent
+# ~31 s au premier run, ~11 s en parallèle (même isolation que le gate).
 watch: ## tests unitaires et web en continu
-	bun test --watch $(if $(T),$(T),tests/unit tests/web)
+	bun test --watch --parallel $(if $(T),$(T),tests/unit tests/web)
 
 lint: ## scan anti-secrets
 	bun run agents/runtime/check-secrets.ts
@@ -70,7 +75,7 @@ web-build: ## build du bundle web
 	bun run build:web
 
 web-test: ## tests du web et de l'architecture web
-	$(TEST_OUTPUT) web-test tests/web tests/architecture/web.test.ts
+	$(TEST_OUTPUT) web-test tests/web tests/architecture/web.test.ts --parallel
 
 web: web-typecheck web-test web-build ## typecheck, tests et build du web
 
@@ -78,12 +83,13 @@ web-smoke: web-build ## smoke navigateur Playwright et captures (hors gate)
 	bun run agents/runtime/web-smoke.ts
 	bun run test:visual
 
-# `web-build` une seule fois par gate.
+# `web-build` une seule fois par gate. `web.test.ts` appartient à
+# `web-test` (filtre de sortie bornée) : il n'est pas rejoué ici.
 architecture: web-build architecture-test ## scans et tests d'architecture
 
 architecture-test:
 	bun run agents/runtime/check-architecture.ts
-	bun test tests/architecture --parallel
+	bun test tests/architecture --parallel --path-ignore-patterns='**/web.test.ts'
 
 contracts: ## tests de contrats
 	bun test tests/contracts --parallel

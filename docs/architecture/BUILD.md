@@ -14,7 +14,7 @@ Chaque étape est une cible `make -s` : une recette, jamais dupliquée.
 | `android-compile` | Compilation Kotlin RÉELLE + Android Lint (`:app:lintDebug`), même invocation Gradle. Seul filet qui résout les symboles. |
 | `unit` | `bun test tests/unit --parallel`, filtré par `agents/runtime/test-output.ts`. |
 | `typecheck` | `tsc --noEmit` (racine). |
-| `architecture` | Construit le bundle Vite une fois, puis scans d'architecture + tests `tests/architecture`. |
+| `architecture` | Construit le bundle Vite une fois, puis scans d'architecture + tests `tests/architecture` (hors `web.test.ts`, couvert par `web-test`). |
 | `contracts` | `bun test tests/contracts`. |
 | `lint` | `agents/runtime/check-secrets.ts` (scan anti-secrets). |
 | `audit` | `bun audit` (dépendances, réseau requis). |
@@ -146,7 +146,8 @@ même en échec. Non requis au ruleset ; un rouge s'instruit comme un incident
 
 ## Autres cibles `make`
 
-- `watch` : `bun test --watch` (unitaires + web, séquentiel).
+- `dev` : `bun run dev:web` — interface + pont factice, sans téléphone.
+- `watch` : `bun test --watch --parallel` (unitaires + web).
 - `coverage` : rapports Bun + JaCoCo et seuil (voir ci-dessus), hors gate.
 - `shot` : capture sur téléphone réel via Gradle (`buildDebugApk` d'abord, puis deep link DEBUG, vérification de route). JDK/SDK découverts par `agents/runtime/android-env.sh`.
 - `buildDebugApk` / `buildRelApk` / `updateApkToPhone` : Gradle, JDK/SDK requis, échec bruyant si outillage absent.

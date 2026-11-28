@@ -111,7 +111,7 @@ et un `java` dans le `PATH` pour la parité TS ↔ Kotlin.
 
 ```bash
 bun install
-bun run dev:web        # interface + pont factice, sans téléphone
+make dev               # interface + pont factice, sans téléphone
 make check-fast        # boucle rapide : saute Kotlin et audit
 make check             # gate complet, autorité avant PR
 make buildDebugApk     # APK debug
