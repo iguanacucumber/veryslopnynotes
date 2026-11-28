@@ -104,7 +104,7 @@ export function ServerCard({ snapshot, loading }: { snapshot: SettingsSnapshot |
           spellCheck={false}
           disabled={loading}
           aria-invalid={hostError !== ""}
-          aria-describedby="server-help"
+          aria-describedby={hostError ? "server-help server-error" : "server-help"}
           placeholder="https://serveur.exemple"
           onChange={(event) => {
             setHost(event.target.value);
@@ -117,7 +117,7 @@ export function ServerCard({ snapshot, loading }: { snapshot: SettingsSnapshot |
           défaut : le HTTP en clair (émulateur ou boucle locale) n&apos;existe que dans les builds de développement.
         </p>
         {hostError ? (
-          <p className="tiny" role="alert" style={{ color: "var(--danger-ink)", margin: "6px 0 0" }}>
+          <p id="server-error" className="tiny" role="alert" style={{ color: "var(--danger-ink)", margin: "6px 0 0" }}>
             {hostError}
           </p>
         ) : null}

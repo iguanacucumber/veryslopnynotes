@@ -56,6 +56,10 @@ export function CourseNotesEditorDialog({
   onCancel: () => void;
   onRetakePhoto: (source: PhotoSource) => void;
 }) {
+  const errorId = `${listId}-error`;
+  const subjectError = editorError === "Choisis une matière.";
+  const titleError = editorError === "Donne un titre au cours.";
+  const textError = editorError === "Le cours est vide.";
   return (
     <Dialog
       open={open}
@@ -200,7 +204,10 @@ export function CourseNotesEditorDialog({
             list={`${listId}-subjects`}
             value={editor.subject}
             maxLength={64}
+            required
             disabled={editorBusy}
+            aria-invalid={subjectError}
+            aria-describedby={subjectError ? errorId : undefined}
             data-autofocus={editor.fromPhoto ? undefined : true}
             onChange={(event) => onChange({ ...editor, subject: event.target.value })}
           />
@@ -218,7 +225,10 @@ export function CourseNotesEditorDialog({
             className="field"
             value={editor.title}
             maxLength={maxTitle}
+            required
             disabled={editorBusy}
+            aria-invalid={titleError}
+            aria-describedby={titleError ? errorId : undefined}
             placeholder="Chapitre 4 — dérivées"
             onChange={(event) => onChange({ ...editor, title: event.target.value })}
           />
@@ -232,7 +242,10 @@ export function CourseNotesEditorDialog({
             value={editor.text}
             maxLength={maxText}
             rows={10}
+            required
             disabled={editorBusy}
+            aria-invalid={textError}
+            aria-describedby={textError ? errorId : undefined}
             placeholder="Colle ou écris ici le cours de la matière."
             onChange={(event) => onChange({ ...editor, text: event.target.value })}
           />
@@ -240,7 +253,7 @@ export function CourseNotesEditorDialog({
             {editor.text.length} / {maxText}
           </p>
           {editorError ? (
-            <p className="tiny" role="alert" style={{ color: "var(--danger-ink)", margin: "6px 0 0" }}>
+            <p id={errorId} className="tiny" role="alert" style={{ color: "var(--danger-ink)", margin: "6px 0 0" }}>
               {editorError}
             </p>
           ) : null}

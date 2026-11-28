@@ -355,6 +355,7 @@ export function HomeworkChat({
       title="Aide devoirs"
       icon={<IconSparkles size={20} />}
       className="dialog--chat"
+      dirty={draft.trim() !== ""}
       onClose={onClose}
       actions={null}
     >
@@ -517,6 +518,7 @@ export function HomeworkChat({
             <textarea
               id={composerId}
               className="hw-composer__input ai-composer__input"
+              data-autofocus
               rows={1}
               maxLength={900}
               value={draft}

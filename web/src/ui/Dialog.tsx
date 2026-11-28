@@ -6,6 +6,25 @@ import { IconClose } from "./icons";
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** Un élément masqué (visibilité, `hidden`) ou inerte ne reçoit pas le focus :
+ *  la borne du piège doit correspondre à ce que Tab peut réellement atteindre. */
+function focusableIn(panel: HTMLElement): HTMLElement[] {
+  return [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (element) =>
+      !element.hasAttribute("inert") &&
+      element.getClientRects().length > 0 &&
+      getComputedStyle(element).visibility !== "hidden",
+  );
+}
+
+/** Focus d'entrée : le champ marqué, sinon le premier champ ou la première
+ *  action du contenu — jamais le bouton Fermer de l'en-tête. */
+function initialFocus(panel: HTMLElement): HTMLElement {
+  const marked = panel.querySelector<HTMLElement>("[data-autofocus]");
+  if (marked && !marked.hasAttribute("disabled") && marked.getClientRects().length > 0) return marked;
+  return focusableIn(panel).find((element) => !element.closest(".dialog__head")) ?? panel;
+}
+
 // Le dialogue vit hors de `#root` : rendre la racine inerte ne le coupe donc
 // pas. Le compteur garde l'inertie tant qu'un dialogue empilé reste ouvert.
 let openDialogs = 0;
@@ -42,6 +61,7 @@ export function Dialog({
   children,
   actions,
   busy = false,
+  dirty = false,
   role = "dialog",
   className,
   onClose,
@@ -53,6 +73,7 @@ export function Dialog({
   children?: ReactNode;
   actions: ReactNode;
   busy?: boolean;
+  dirty?: boolean;
   role?: "dialog" | "alertdialog";
   className?: string;
   onClose: () => void;
@@ -63,6 +84,7 @@ export function Dialog({
   const restoreRef = useRef<HTMLElement | null>(null);
   const closeRef = useRef(onClose);
   const busyRef = useRef(busy);
+  const dirtyRef = useRef(dirty);
 
   useEffect(() => {
     closeRef.current = onClose;
@@ -72,12 +94,16 @@ export function Dialog({
     busyRef.current = busy;
   }, [busy]);
 
-  // Le retour matériel ferme le dialogue du dessus, jamais deux à la fois.
-  // Un dialogue occupé (enregistrement en cours) reste ouvert, comme Échap.
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+
+  // Le retour matériel et Échap ferment le dialogue du dessus, jamais deux à
+  // la fois. Un dialogue occupé ou au formulaire sale reste ouvert.
   useEffect(() => {
     if (!open) return;
     return registerDialog(() => {
-      if (!busyRef.current) closeRef.current();
+      if (!busyRef.current && !dirtyRef.current) closeRef.current();
     });
   }, [open]);
 
@@ -87,21 +113,12 @@ export function Dialog({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busyRef.current) {
-        event.preventDefault();
-        closeRef.current();
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-
     const panel = panelRef.current;
-    const target = panel?.querySelector<HTMLElement>("[data-autofocus]") ?? panel;
+    const target = panel ? initialFocus(panel) : null;
     target?.focus();
     inertApp();
 
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
       freeApp();
       restoreRef.current?.focus();
@@ -114,9 +131,7 @@ export function Dialog({
     if (event.key !== "Tab") return;
     const panel = panelRef.current;
     if (!panel) return;
-    const focusable = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-      (element) => element.offsetParent !== null,
-    );
+    const focusable = focusableIn(panel);
     if (focusable.length === 0) {
       event.preventDefault();
       panel.focus();
@@ -124,10 +139,15 @@ export function Dialog({
     }
     const first = focusable[0]!;
     const last = focusable[focusable.length - 1]!;
-    if (event.shiftKey && document.activeElement === first) {
+    const current = document.activeElement;
+    // Le panneau lui-même (dialogue sans champ) et un focus déjà sorti
+    // comptent comme une borne : sinon Shift+Tab quitte le dialogue.
+    const beforeFirst = current === first || current === panel || !panel.contains(current);
+    const afterLast = current === last || current === panel || !panel.contains(current);
+    if (event.shiftKey && beforeFirst) {
       event.preventDefault();
       last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
+    } else if (!event.shiftKey && afterLast) {
       event.preventDefault();
       first.focus();
     }
@@ -137,7 +157,7 @@ export function Dialog({
     <div
       className="dialog-backdrop"
       onClick={(event) => {
-        if (event.target === event.currentTarget && !busy) onClose();
+        if (event.target === event.currentTarget && !busy && !dirty) onClose();
       }}
     >
       <div
