@@ -64,8 +64,8 @@ describe("geste de rechargement = delta (#365)", () => {
     const context = readFileSync(join(ROOT, "web/src/ui/AppContext.tsx"), "utf8");
     expect(context).toContain("beginBusy");
     expect(context).toContain("settleBusy()");
-    expect(context).toContain("useSyncExternalStore");
     const shell = readFileSync(join(ROOT, "web/src/ui/AppShell.tsx"), "utf8");
+    expect(shell).toContain("useSyncExternalStore");
     expect(shell).toContain("aria-busy={busy}");
     expect(shell).not.toContain("650");
     expect(shell).not.toContain("spinning");

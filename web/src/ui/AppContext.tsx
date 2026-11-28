@@ -7,12 +7,11 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import type { ReactNode } from "react";
 import { bridge } from "../bridge/client";
 import { BridgeCallError, type ResourceKey, type SessionStatus, type TextSizeChoice } from "../bridge/types";
-import { beginBusy, isBusy, subscribeBusy } from "../lib/busy";
+import { beginBusy } from "../lib/busy";
 import { clearNewsReadIds } from "../features/news/readState";
 import { failureCause, isFreshnessCause, isOnline, type FreshnessCause } from "../lib/freshness";
 import { forceReload, type LoadSignature } from "../lib/refresh";
@@ -55,8 +54,6 @@ interface AppContextValue {
   setTextSize: (size: TextSizeChoice) => void;
   refreshTick: number;
   refresh: () => void;
-  /** Au moins une lecture de ressource est en cours. */
-  busy: boolean;
   notify: (message: string, kind?: NoticeKind) => void;
   /** Statut de session lu au démarrage (ou après un échec du pont). */
   sessionStatus: SessionStatus | null;
@@ -76,12 +73,13 @@ interface AppContextValue {
    *  l'appareil (repli mémoire). */
   storageUnavailable: boolean;
   reportStorage: (unavailable: boolean) => void;
-  /** Au moins une ressource affichée est PARTIELLE (une section illisible). */
-  partial: boolean;
-  reportPartial: (id: string, partial: boolean) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
+/** Bandeau partiel : valeur séparée, seuls ses consommateurs suivent. */
+const PartialContext = createContext<boolean | null>(null);
+/** Remontée stable : un écran qui lit une ressource ne s'abonne pas au drapeau. */
+const PartialReportContext = createContext<((id: string, partial: boolean) => void) | null>(null);
 
 /** Thème stocké : seule la valeur connue compte, le reste suit le système. */
 function parseTheme(raw: string | null): Theme {
@@ -104,7 +102,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const noticeTimer = useRef<number | undefined>(undefined);
   const leaveTimer = useRef<number | undefined>(undefined);
   const [notice, setNotice] = useState<{ message: string; kind: NoticeKind; leaving: boolean } | null>(null);
-  const busy = useSyncExternalStore(subscribeBusy, isBusy, isBusy);
 
   const dark = theme === "DARK" || (theme === "SYSTEM" && systemDark);
   const palette = paletteOf(scheme, dark);
@@ -290,7 +287,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setTextSize,
       refreshTick,
       refresh,
-      busy,
       notify,
       sessionStatus,
       reportSession,
@@ -301,8 +297,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       closeSession,
       storageUnavailable,
       reportStorage,
-      partial: partialKeys.size > 0,
-      reportPartial,
     }),
     [
       theme,
@@ -314,7 +308,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setTextSize,
       refreshTick,
       refresh,
-      busy,
       notify,
       sessionStatus,
       reportSession,
@@ -325,23 +318,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
       closeSession,
       storageUnavailable,
       reportStorage,
-      partialKeys,
-      reportPartial,
     ],
   );
 
   return (
     <AppContext.Provider value={value}>
-      {children}
-      {notice ? (
-        <div
-          className={`notice${notice.kind === "error" ? " notice--error" : ""}${notice.leaving ? " notice--leaving" : ""}`}
-          role={notice.kind === "error" ? "alert" : "status"}
-          aria-live={notice.kind === "error" ? "assertive" : "polite"}
-        >
-          {notice.message}
-        </div>
-      ) : null}
+      <PartialReportContext.Provider value={reportPartial}>
+        <PartialContext.Provider value={partialKeys.size > 0}>
+          {children}
+          {notice ? (
+            <div
+              className={`notice${notice.kind === "error" ? " notice--error" : ""}${notice.leaving ? " notice--leaving" : ""}`}
+              role={notice.kind === "error" ? "alert" : "status"}
+              aria-live={notice.kind === "error" ? "assertive" : "polite"}
+            >
+              {notice.message}
+            </div>
+          ) : null}
+        </PartialContext.Provider>
+      </PartialReportContext.Provider>
     </AppContext.Provider>
   );
 }
@@ -350,6 +345,20 @@ export function useApp(): AppContextValue {
   const ctx = useContext(AppContext);
   if (!ctx) throw new Error("AppProvider absent");
   return ctx;
+}
+
+/** Bandeau global des lectures partielles (coquille seulement). */
+export function usePartial(): boolean {
+  const partial = useContext(PartialContext);
+  if (partial === null) throw new Error("AppProvider absent");
+  return partial;
+}
+
+/** Remontée d'une lecture partielle : référence stable, aucun abonnement. */
+export function usePartialReporter(): (id: string, partial: boolean) => void {
+  const report = useContext(PartialReportContext);
+  if (!report) throw new Error("AppProvider absent");
+  return report;
 }
 
 interface ResourceState {
@@ -366,7 +375,8 @@ interface ResourceState {
  *  spinner ; un échec le garde et expose `error`. Le payload est RATTACHÉ à sa
  *  requête : changer de requête l'invalide, même si le chargement échoue. */
 export function useResource(key: ResourceKey, query = ""): ResourceState {
-  const { refreshTick, reportPartial } = useApp();
+  const { refreshTick } = useApp();
+  const reportPartial = usePartialReporter();
   const hookId = useId();
   const request = requestId(key, query);
   const [status, setStatus] = useState<ResourceStatus>({
