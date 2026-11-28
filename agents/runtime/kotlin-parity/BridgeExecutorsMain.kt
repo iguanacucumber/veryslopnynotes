@@ -194,6 +194,20 @@ private class Driver {
             state(op).executors.shutdown()
             ok("ok" to JVal.Bool(true))
         }
+        "execSubmitAfterShutdown" -> {
+            val s = state(op)
+            var rejected = false
+            try {
+                s.executors.submit("app.backState") {}
+            } catch (_: Exception) {
+                rejected = true
+            }
+            ok(
+                "rejected" to JVal.Bool(rejected),
+                "inFlight" to JVal.Num(s.executors.inFlight.toDouble()),
+                "isShutdown" to JVal.Bool(s.executors.isShutdown),
+            )
+        }
         else -> throw IllegalArgumentException("pilote: opération inconnue : ${op.str("op")}")
     }
 

@@ -14,6 +14,7 @@ import {
   MAX_NATIVE_WAIT_MS,
   MAX_PARALLEL_READS,
   NATIVE_WAIT_MS,
+  PHOTO_TIMEOUT_MS,
   type AppVersion,
   type SessionStatus,
 } from "../../web/src/bridge/types";
@@ -52,6 +53,11 @@ function stubNative(): void {
 afterEach(() => {
   Reflect.deleteProperty(globalThis, "window");
   Reflect.deleteProperty(globalThis, "VSN");
+  // Un test qui simule un rechargement réinstalle ses callbacks : ne laisse
+  // pas ceux de la page précédente aux tests suivants.
+  for (const name of ["__vsnResolve", "__vsnReject", "__vsnProgress"]) {
+    Reflect.deleteProperty(globalThis, name);
+  }
 });
 
 describe("pont : délais", () => {
@@ -91,14 +97,28 @@ describe("pont : délais", () => {
   });
 
   test("aucun timeout par méthode ne passe sous son plafond natif", () => {
-    // Le scan QR n'a pas de timeout (0) ; l'appairage et la restauration
-    // enchaînent plusieurs allers-retours Pronote bloquants.
+    // Le scan QR est le SEUL geste sans échéance : l'utilisateur cadre le
+    // code, le natif répond toujours (résultat, annulation, échec).
     expect(BRIDGE_TIMEOUTS["pairing.scanQr"]).toBe(0);
     for (const [method, timeout] of Object.entries(BRIDGE_TIMEOUTS)) {
-      if (timeout === 0) continue;
+      if (timeout === 0) {
+        expect(method).toBe("pairing.scanQr");
+        continue;
+      }
       expect(timeout).toBeGreaterThan(0);
       expect(timeout).toBeGreaterThanOrEqual(MAX_NATIVE_WAIT_MS);
       expect(method in BRIDGE_TIMEOUTS).toBe(true);
+    }
+  });
+
+  test("les appels photo ont une échéance FINIE, au-dessus du plafond natif", () => {
+    // Le cadrage est borné côté natif par AWAIT_PHOTO_MS ; un 0 côté JS
+    // laissait la promesse pendante pour toujours si le natif se taisait.
+    for (const method of ["lessons.addPhoto", "llm.solvePhoto", "exercises.help"] as const) {
+      expect(BRIDGE_TIMEOUTS[method]).toBe(PHOTO_TIMEOUT_MS);
+      expect(PHOTO_TIMEOUT_MS).toBeGreaterThan(0);
+      // PLUS que la photo et tout le pipeline qui peut la suivre.
+      expect(PHOTO_TIMEOUT_MS).toBeGreaterThan(NATIVE_WAIT_MS.photo + MAX_NATIVE_WAIT_MS);
     }
   });
 });
@@ -146,6 +166,49 @@ describe("pont : progression", () => {
     ]);
     g.__vsnResolve?.(requestId, '{"ok":true}');
     await promise;
+  });
+});
+
+// #1259 : `location.reload()` crée un document NEUF dans la MÊME WebView.
+// Le pont natif survit : les identifiants de l'ancienne page ne doivent
+// jamais régler une promesse de la nouvelle (mauvais résultat, I25).
+describe("pont : document rechargé", () => {
+  type Client = typeof import("../../web/src/bridge/client");
+
+  /** Un module = un document : les globales sont neuves à chaque chargement. */
+  function freshClient(tag: string): Promise<Client> {
+    return import(`../../web/src/bridge/client.ts?doc=${tag}`) as Promise<Client>;
+  }
+
+  test("une réponse de l'ancienne page ne règle pas un appel de la nouvelle", async () => {
+    stubNative();
+    const before = await freshClient("before");
+    // Appel encore EN VOL au moment du rechargement : aucune échéance ne le
+    // règle, comme une lecture lente du natif.
+    const oldPromise = before.call("resources.load", { key: "grades" }, 0);
+    void oldPromise.catch(() => {});
+    const oldId = nativeCalls[0]!.requestId;
+
+    // Rechargement : callbacks neufs, pont natif inchangé.
+    for (const name of ["__vsnResolve", "__vsnReject", "__vsnProgress"]) {
+      Reflect.deleteProperty(globalThis, name);
+    }
+    const after = await freshClient("after");
+    const fresh = after.call("app.ready", {}, 5_000);
+    const newId = nativeCalls.find((c) => c.method === "app.ready")!.requestId;
+    expect(newId).not.toBe(oldId);
+
+    const g = globalThis as unknown as {
+      __vsnResolve?: (requestId: string, resultJson: string) => void;
+    };
+    // La réponse native de l'ANCIENNE page arrive : aucun `pending` ne la
+    // connaît, elle ne doit pas régler l'appel `app.ready` de la nouvelle.
+    g.__vsnResolve?.(oldId, JSON.stringify({ payload: "ancienne page" }));
+    expect(after.pendingCount()).toBe(1);
+
+    g.__vsnResolve?.(newId, JSON.stringify({ ok: true, demo: false }));
+    await expect(fresh).resolves.toEqual({ ok: true, demo: false });
+    expect(after.pendingCount()).toBe(0);
   });
 });
 

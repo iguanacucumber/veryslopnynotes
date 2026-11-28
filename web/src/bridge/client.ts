@@ -71,6 +71,31 @@ const pending = new Map<string, Pending>();
 const progressHandlers = new Map<string, (progress: BridgeProgress) => void>();
 let sequence = 0;
 
+/**
+ * Jeton de DOCUMENT : un rechargement (`location.reload()`, écran de secours)
+ * crée une page neuve dans la MÊME WebView, donc le pont natif survit. Sans
+ * jeton, les identifiants repartaient à `r1` : une réponse encore en vol de
+ * l'ancienne page réglait un appel de la nouvelle (mauvais résultat, I25).
+ * Le natif traite l'identifiant comme opaque ; la forme reste dans son
+ * alphabet (`[A-Za-z0-9_-]`, 64 caractères).
+ */
+const documentTag = randomTag();
+
+function randomTag(): string {
+  const bytes = new Uint8Array(8);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Identifiant unique pour TOUTE la vie du document (appel comme abandon). */
+function nextRequestId(prefix: "r" | "c"): string {
+  return `${prefix}${documentTag}${++sequence}`;
+}
+
 function installCallbacks(): void {
   if (!window.__vsnProgress) {
     window.__vsnProgress = (requestId, progressJson) => {
@@ -150,7 +175,7 @@ async function devCall<T>(method: string, params: unknown): Promise<T> {
  *  promesse oubliée deviendrait un rejet non géré. */
 function abort(requestId: string): void {
   try {
-    window.VSN!.call(`c${++sequence}`, "bridge.cancel", JSON.stringify({ requestId }));
+    window.VSN!.call(nextRequestId("c"), "bridge.cancel", JSON.stringify({ requestId }));
   } catch {
     // Pont mort : il n'y a plus de réponse à attendre.
   }
@@ -240,7 +265,7 @@ function callNative<T>(
   onProgress?: (progress: BridgeProgress) => void,
 ): Promise<T> {
   installCallbacks();
-  const requestId = `r${++sequence}`;
+  const requestId = nextRequestId("r");
   // Toujours plus que le plafond natif, sinon la réponse native est perdue.
   const budget = timeoutMs ?? BRIDGE_TIMEOUTS[method] ?? DEFAULT_TIMEOUT_MS;
   if (onProgress) progressHandlers.set(requestId, onProgress);

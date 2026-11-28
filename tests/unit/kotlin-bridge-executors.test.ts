@@ -105,6 +105,19 @@ describe("exécuteurs du pont (#393)", () => {
     }
   });
 
+  test.skipIf(skip)("une soumission après fermeture est refusée sans Future fantôme", async () => {
+    const qid = await newExecutors();
+    await ask({ op: "execShutdown", qid });
+    const after = JSON.parse(
+      await ask({ op: "execSubmitAfterShutdown", qid }),
+    ) as { rejected: boolean; inFlight: number; isShutdown: boolean };
+    // La tâche ne tournera jamais : elle ne doit pas rester suivie comme si
+    // elle était en vol (elle ne serait alors jamais annulable ni nettoyée).
+    expect(after.rejected).toBe(true);
+    expect(after.isShutdown).toBe(true);
+    expect(after.inFlight).toBe(0);
+  });
+
   test.skipIf(skip)("les Futures soumis sont suivis et annulés par `cancelAll`", async () => {
     const qid = await newExecutors();
     try {
