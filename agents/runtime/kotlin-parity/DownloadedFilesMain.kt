@@ -145,6 +145,41 @@ private class Driver {
             file.writeText(op.str("content") ?: "contenu")
             ok("path" to JVal.Str(file.relativeTo(slot.cacheRoot).path))
         }
+        // Fichier HORS du cache (cible d'un lien ou d'un nom traversant) :
+        // le test vérifie qu'aucune purge ne l'atteint.
+        "seedOutside" -> {
+            val slot = bench.slot(op)
+            val name = op.str("name") ?: throw IllegalArgumentException("pilote: name absent")
+            val file = File(slot.root, name)
+            file.parentFile?.mkdirs()
+            file.writeText(op.str("content") ?: "hors-cache")
+            ok("path" to JVal.Str(file.absolutePath))
+        }
+        "outsideExists" -> {
+            val slot = bench.slot(op)
+            val name = op.str("name") ?: throw IllegalArgumentException("pilote: name absent")
+            val file = File(slot.root, name)
+            ok("exists" to JVal.Bool(file.isFile), "content" to JVal.Str(if (file.isFile) file.readText() else ""))
+        }
+        // Lien symbolique sous le cache : la cible peut être hors du cache.
+        "symlink" -> {
+            val slot = bench.slot(op)
+            val dir = op.str("dir")?.trim().orEmpty()
+            val name = op.str("name") ?: throw IllegalArgumentException("pilote: name absent")
+            val target = op.str("target") ?: throw IllegalArgumentException("pilote: target absent")
+            val link = if (dir.isEmpty()) File(slot.cacheRoot, name) else File(File(slot.cacheRoot, dir), name)
+            link.parentFile?.mkdirs()
+            link.delete()
+            val targetFile = if (File(target).isAbsolute) File(target) else File(slot.root, target)
+            Files.createSymbolicLink(link.toPath(), targetFile.toPath())
+            ok("ok" to JVal.Bool(true), "path" to JVal.Str(link.relativeTo(slot.cacheRoot).path))
+        }
+        // Purge d'un dossier NOMMÉ : un nom hors racine doit être refusé.
+        "purgeDir" -> {
+            val slot = bench.slot(op)
+            val name = op.str("name") ?: throw IllegalArgumentException("pilote: name absent")
+            ok("cleared" to JVal.Bool(DownloadedFiles.purge(slot.cacheRoot, name)))
+        }
         // Adoption d'un fichier DÉJÀ téléchargé (flux) : même nom, même garde.
         "adopt" -> {
             val slot = bench.slot(op)

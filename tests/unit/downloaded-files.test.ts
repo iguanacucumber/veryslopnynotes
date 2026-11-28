@@ -250,6 +250,80 @@ describe("le cache des pièces jointes est borné en OCTETS (#902)", () => {
   });
 });
 
+describe("frontières du cache des exports et pièces (#1264)", () => {
+  test.skipIf(skip)("une purge refuse un nom qui sort de la racine", async () => {
+    const sid = await newStore();
+    await ask({ op: "seedOutside", sid, name: "outside-attachments/secret.txt", content: "hors" });
+    // Un nom « ../… » viserait le dossier voisin du cache : refus, pas nettoyage.
+    const purged = await ask({ op: "purgeDir", sid, name: "../outside-attachments" });
+    expect(purged.cleared).toBe(false);
+    const outside = await ask({ op: "outsideExists", sid, name: "outside-attachments/secret.txt" });
+    expect(outside.exists).toBe(true);
+    expect(outside.content).toBe("hors");
+  });
+
+  test.skipIf(skip)("une purge supprime le lien, jamais sa cible hors cache", async () => {
+    const sid = await newStore();
+    await ask({ op: "seedOutside", sid, name: "outside/secret.txt", content: "hors" });
+    const link = await ask({ op: "symlink", sid, dir: "exports", name: "evasion", target: "outside" });
+    expect(link.ok).toBe(true);
+
+    const purged = await ask({ op: "purgeDir", sid, name: "exports" });
+    expect(purged.cleared).toBe(true);
+    // La cible du lien est HORS du dossier purgé : elle doit survivre.
+    const outside = await ask({ op: "outsideExists", sid, name: "outside/secret.txt" });
+    expect(outside.exists).toBe(true);
+    expect(outside.content).toBe("hors");
+    expect(await files(sid)).toEqual([]);
+  });
+
+  test.skipIf(skip)("l'éviction ne suit pas un lien symbolique", async () => {
+    const sid = await newStore();
+    await ask({ op: "seedOutside", sid, name: "outside/secret.txt", content: "hors" });
+    await ask({ op: "symlink", sid, dir: "attachments", name: "evasion", target: "outside" });
+    // Budget zéro : le lien part, la cible hors cache reste intacte.
+    const pruned = await ask({ op: "prune", sid, keep: 0, maxBytes: 0 });
+    expect(pruned.deleted).toBe(1);
+    const outside = await ask({ op: "outsideExists", sid, name: "outside/secret.txt" });
+    expect(outside.exists).toBe(true);
+    expect(outside.content).toBe("hors");
+  });
+
+  test.skipIf(skip)("lire ou écrire une pièce ne traverse pas un lien symbolique", async () => {
+    const sid = await newStore();
+    await ask({ op: "seedOutside", sid, name: "outside/101~consigne.pdf", content: "hors" });
+    const linked = await ask({
+      op: "symlink",
+      sid,
+      dir: "attachments",
+      name: "devoir-1",
+      target: "outside",
+    });
+    expect(linked.ok).toBe(true);
+
+    // Lecture : la pièce du dossier lié n'est PAS une pièce du compte.
+    const cached = await ask({
+      op: "cachedFor",
+      sid,
+      homework: "devoir-1",
+      id: "101",
+      label: "consigne.pdf",
+    });
+    expect(cached.found).toBe(false);
+
+    // Écriture : le nom resterait sous la racine canonique, donc refusé.
+    const written = JSON.parse(
+      await link!.ask(
+        { op: "write", sid, homework: "devoir-1", id: "202", label: "x.pdf", content: "x" },
+        { allowError: true },
+      ),
+    );
+    expect(written.error).toBe("IllegalArgumentException");
+    const leaked = await ask({ op: "outsideExists", sid, name: "outside/202~x.pdf" });
+    expect(leaked.exists).toBe(false);
+  });
+});
+
 describe("câblage de la purge des téléchargements (#540)", () => {
   const bridge = readBridgeSource();
   const attachments = readFileSync(join(APP, "Attachments.kt"), "utf8");
