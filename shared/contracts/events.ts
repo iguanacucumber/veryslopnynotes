@@ -2,9 +2,7 @@
 // sur données structurées uniquement (I7), jamais sur sortie libre LLM.
 
 import { CONTRACTS_VERSION, isAssignment, isGrade, isIsoDate, isNewsItem, isTimetableEntry } from "./models";
-import type { NewsItem, TimetableEntry } from "./models";
 import { isCacheableResource } from "./cache";
-import type { CacheableResource } from "./cache";
 
 export const EVENT_TYPES = [
   "GradeCreated",
@@ -24,21 +22,6 @@ export interface ContractEvent<T extends EventType = EventType, D = unknown> {
   readonly at: string; // ISO-8601
   readonly data: D;
 }
-
-export type TimetableUpdatedData = { readonly entries: TimetableEntry[] };
-export type SyncCompletedData = {
-  readonly accountId: string;
-  readonly grades: number;
-  readonly assignments: number;
-};
-export type CacheInvalidatedData = {
-  readonly resource: CacheableResource;
-  readonly reason: "sync" | "expiry" | "manual";
-};
-/** Actualités établissement : snapshot paginé, l'app recharge /v1/news. */
-export type NewsUpdatedData = {
-  readonly items: NewsItem[];
-};
 
 // Injections neutralisées (I6) : l'extrait suspect reste une donnée,
 // jamais interprétée. Fixtures synthétiques, sans secret ni URL réelle.

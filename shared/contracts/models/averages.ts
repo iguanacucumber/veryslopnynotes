@@ -13,8 +13,6 @@ export const AVERAGE_ALGORITHMS = ["subject", "weighted", "median"] as const;
 
 export type AverageAlgorithm = (typeof AVERAGE_ALGORITHMS)[number];
 
-export const DEFAULT_AVERAGE_ALGORITHM: AverageAlgorithm = "subject";
-
 /** Provenance de la moyenne : fournie par l'établissement, ou estimée par nos algorithmes. */
 export type AverageOrigin = "provided" | "estimated";
 

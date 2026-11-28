@@ -4,10 +4,7 @@
 // Les garde-fous de réponse restent : les miroirs Android s'en servent.
 // Doit rester en sync avec api.openapi.yaml (test contracts).
 
-import type { AbsenceRecord, Assignment, AttendancePeriod, AveragesReport, CanteenBalance, CanteenMenu, Discussion, Grade, Message, NewsItem, Period, Punishment, Recipient, SubjectPrefs, TimetableEntry } from "./models";
-import { isAbsenceRecord, isAssignment, isAttendancePeriod, isAveragesReport, isCanteenBalance, isCanteenMenu, isDiscussion, isGrade, isMessage, isNewsItem, isPeriod, isPunishment, isRecipient, isSubjectPrefs, isTimetableEntry, SUBJECT_PREFS_MAX_COUNT } from "./models";
 import { isPublicHttpUrl, isPublicPageUrl } from "./net";
-
 
 export interface ApiRoute {
   readonly method: "GET" | "POST" | "PUT";
@@ -37,33 +34,6 @@ export const API_ROUTES: readonly ApiRoute[] = [
 export interface HealthResponse {
   readonly status: "ok";
   readonly version: string;
-}
-
-// /v1/grades porte le rapport de moyennes (fournie/estimée, algorithme choisi
-// par query `?algorithm=`, période par `?periodId=`).
-export interface GradesResponse {
-  readonly grades: Grade[];
-  readonly averages: AveragesReport;
-}
-export interface AssignmentsResponse {
-  readonly assignments: Assignment[];
-}
-
-export interface TimetableResponse {
-  readonly entries: TimetableEntry[];
-}
-/** Libellés des onglets de période ; les notes ne portent que periodId. */
-export interface PeriodsResponse {
-  readonly periods: Period[];
-}
-
-// Cantine : menus de la fenêtre from/to (semaine courante par défaut).
-// Tableau vide = aucun menu publié sur la fenêtre (module absent de
-// l'établissement ou hors périmètre) : l'app masque alors l'onglet, sans erreur.
-// balance absent = solde non publié (Turboself/ARD non branché).
-export interface CanteenMenusResponse {
-  readonly menus: CanteenMenu[];
-  readonly balance?: CanteenBalance;
 }
 
 // Devoirs generate — JSON validé, sources citées.
@@ -123,39 +93,6 @@ export function isHealthResponse(v: unknown): v is HealthResponse {
   return r["status"] === "ok" && typeof r["version"] === "string" && (r["version"] as string).length > 0;
 }
 
-export function isGradesResponse(v: unknown): v is GradesResponse {
-  if (typeof v !== "object" || v === null) return false;
-  const r = v as Record<string, unknown>;
-  const g = r["grades"];
-  return Array.isArray(g) && g.every(isGrade) && isAveragesReport(r["averages"]);
-}
-
-export function isAssignmentsResponse(v: unknown): v is AssignmentsResponse {
-  if (typeof v !== "object" || v === null) return false;
-  const a = (v as Record<string, unknown>)["assignments"];
-  return Array.isArray(a) && a.every(isAssignment);
-}
-
-export function isPeriodsResponse(v: unknown): v is PeriodsResponse {
-  if (typeof v !== "object" || v === null) return false;
-  const p = (v as Record<string, unknown>)["periods"];
-  return Array.isArray(p) && p.every(isPeriod);
-}
-
-export function isTimetableResponse(v: unknown): v is TimetableResponse {
-  if (typeof v !== "object" || v === null) return false;
-  const e = (v as Record<string, unknown>)["entries"];
-  return Array.isArray(e) && e.every(isTimetableEntry);
-}
-
-export function isCanteenMenusResponse(v: unknown): v is CanteenMenusResponse {
-  if (typeof v !== "object" || v === null) return false;
-  const r = v as Record<string, unknown>;
-  const m = r["menus"];
-  if (!Array.isArray(m) || !m.every(isCanteenMenu)) return false;
-  return r["balance"] === undefined || isCanteenBalance(r["balance"]);
-}
-
 function isBoundedNonEmptyString(v: unknown, max: number): v is string {
   return typeof v === "string" && v.trim().length > 0 && v.length <= max;
 }
@@ -181,95 +118,6 @@ export function isHomeworkGenerateResponse(v: unknown): v is HomeworkGenerateRes
     );
   }
   return false;
-}
-
-/** Liste des préférences connues, clé = nom de matière. */
-export interface SubjectPrefsResponse {
-  readonly prefs: SubjectPrefs[];
-}
-
-export function isSubjectPrefsResponse(v: unknown): v is SubjectPrefsResponse {
-  if (typeof v !== "object" || v === null) return false;
-  const p = (v as Record<string, unknown>)["prefs"];
-  return Array.isArray(p) && p.length <= SUBJECT_PREFS_MAX_COUNT && p.every(isSubjectPrefs);
-}
-
-
-// Actualités établissement : liste la plus récente d'abord.
-// Onglet non actif côté établissement = liste vide (200), jamais 500.
-export interface NewsResponse {
-  readonly news: NewsItem[];
-}
-
-export function isNewsResponse(v: unknown): v is NewsResponse {
-  if (typeof v !== "object" || v === null) return false;
-  const n = (v as Record<string, unknown>)["news"];
-  return Array.isArray(n) && n.every(isNewsItem);
-}
-
-
-// Vie scolaire : `absences` porte absences ET retards (champ `kind`),
-// `periods` = compteurs dérivés par période. Onglet vie scolaire absent de
-// l'établissement = deux listes vides (200), jamais 500.
-export interface AttendanceResponse {
-  readonly absences: AbsenceRecord[];
-  readonly periods: AttendancePeriod[];
-}
-
-export interface PunishmentsResponse {
-  readonly punishments: Punishment[];
-}
-
-export function isAttendanceResponse(v: unknown): v is AttendanceResponse {
-  if (typeof v !== "object" || v === null) return false;
-  const r = v as Record<string, unknown>;
-  const a = r["absences"];
-  const p = r["periods"];
-  return (
-    Array.isArray(a) &&
-    a.every(isAbsenceRecord) &&
-    Array.isArray(p) &&
-    p.every(isAttendancePeriod)
-  );
-}
-
-export function isPunishmentsResponse(v: unknown): v is PunishmentsResponse {
-  if (typeof v !== "object" || v === null) return false;
-  const p = (v as Record<string, unknown>)["punishments"];
-  return Array.isArray(p) && p.every(isPunishment);
-}
-
-// Messagerie : restent les validateurs de LISTES, utilisés par les miroirs
-// Android des écrans Discussions.
-
-export interface DiscussionsResponse {
-  readonly discussions: Discussion[];
-}
-
-export interface DiscussionMessagesResponse {
-  readonly messages: Message[];
-}
-
-export interface DiscussionRecipientsResponse {
-  readonly recipients: Recipient[];
-}
-
-export function isDiscussionsResponse(v: unknown): v is DiscussionsResponse {
-  if (typeof v !== "object" || v === null) return false;
-  const d = (v as Record<string, unknown>)["discussions"];
-  return Array.isArray(d) && d.every(isDiscussion);
-}
-
-export function isDiscussionMessagesResponse(v: unknown): v is DiscussionMessagesResponse {
-  if (typeof v !== "object" || v === null) return false;
-  const m = (v as Record<string, unknown>)["messages"];
-  return Array.isArray(m) && m.every(isMessage);
-}
-
-export function isDiscussionRecipientsResponse(v: unknown): v is DiscussionRecipientsResponse {
-  if (typeof v !== "object" || v === null) return false;
-  const r = (v as Record<string, unknown>)["recipients"];
-  return Array.isArray(r) && r.every(isRecipient);
 }
 
 // Scraper Playwright minimal (page -> ManualDoc).
@@ -406,6 +254,12 @@ export interface WebScrapeResponse {
   readonly docs: WebScrapeDoc[];
 }
 
+export function isWebScrapeDoc(v: unknown): v is WebScrapeDoc {
+  if (typeof v !== "object" || v === null) return false;
+  const r = v as Record<string, unknown>;
+  return isBoundedNonEmptyString(r["title"], 200) && isBoundedNonEmptyString(r["excerpt"], 8000);
+}
+
 export function isWebScrapeRequest(v: unknown): v is WebScrapeRequest {
   if (typeof v !== "object" || v === null) return false;
   const r = v as Record<string, unknown>;
@@ -413,16 +267,4 @@ export function isWebScrapeRequest(v: unknown): v is WebScrapeRequest {
   // Mêmes refus que `ManualUrl.kt` : schéma, identifiants, espaces/contrôle,
   // hôte privé littéral. Le serveur RÉSOUT ensuite le nom (SSRF).
   return isPublicPageUrl(r["url"] as string);
-}
-
-export function isWebScrapeDoc(v: unknown): v is WebScrapeDoc {
-  if (typeof v !== "object" || v === null) return false;
-  const r = v as Record<string, unknown>;
-  return isBoundedNonEmptyString(r["title"], 200) && isBoundedNonEmptyString(r["excerpt"], 8000);
-}
-
-export function isWebScrapeResponse(v: unknown): v is WebScrapeResponse {
-  if (typeof v !== "object" || v === null) return false;
-  const d = (v as Record<string, unknown>)["docs"];
-  return Array.isArray(d) && d.every(isWebScrapeDoc);
 }

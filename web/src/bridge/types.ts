@@ -227,7 +227,7 @@ export interface ResourceResult {
   cause?: "network" | "offline" | "other";
 }
 
-export const BRIDGE_ERROR_CODES = [
+const BRIDGE_ERROR_CODES = [
   "auth_required",
   "bad_request",
   "consent",
@@ -236,7 +236,7 @@ export const BRIDGE_ERROR_CODES = [
   "stale_session",
 ] as const;
 
-export type BridgeErrorCode = (typeof BRIDGE_ERROR_CODES)[number];
+type BridgeErrorCode = (typeof BRIDGE_ERROR_CODES)[number];
 
 export interface BridgeError {
   code: BridgeErrorCode;
@@ -245,17 +245,6 @@ export interface BridgeError {
 
 export function isBridgeErrorCode(v: unknown): v is BridgeErrorCode {
   return typeof v === "string" && (BRIDGE_ERROR_CODES as readonly string[]).includes(v);
-}
-
-/** Rejet natif exploitable : code connu et message affichable. */
-export function isBridgeError(v: unknown): v is BridgeError {
-  if (typeof v !== "object" || v === null) return false;
-  const r = v as Record<string, unknown>;
-  return (
-    isBridgeErrorCode(r["code"]) &&
-    typeof r["message"] === "string" &&
-    r["message"].trim().length > 0
-  );
 }
 
 export class BridgeCallError extends Error {
@@ -374,7 +363,7 @@ export interface LocalNetworkStatus {
   needed: boolean;
 }
 
-export interface LessonSummary {
+interface LessonSummary {
   id: string;
   title: string;
   createdAt: string;
@@ -423,7 +412,7 @@ export interface LessonPhotoResult {
 }
 
 /** Une section du manifeste d'export : lignes publiées, lignes écartées. */
-export interface DataExportSection {
+interface DataExportSection {
   name: string;
   count: number;
   skipped: number;

@@ -13,7 +13,7 @@ const iso = (day: number, hour: number, minute = 0): string => {
   return d.toISOString();
 };
 
-export interface LlmSource {
+interface LlmSource {
   type: string;
   label: string;
   chars: number;
@@ -21,7 +21,7 @@ export interface LlmSource {
 }
 
 /** Devoir fictif proposé par `exercises.propose`. */
-export interface ExerciseFixture {
+interface ExerciseFixture {
   number: string;
   statement: string;
   page: number;

@@ -6,7 +6,7 @@
 // rafale infinie. File pleine ou seau vide = refus immédiat, jamais une attente
 // non bornée. Le temps est injectable pour des tests déterministes.
 
-export interface AdmissionLimits {
+interface AdmissionLimits {
   /** Jetons disponibles d'un coup (rafale). */
   readonly burst: number;
   /** Jetons reconstitués par seconde (débit de croisière). */
@@ -17,11 +17,11 @@ export interface AdmissionLimits {
   readonly maxQueue: number;
 }
 
-export interface Admission {
+interface Admission {
   release(): void;
 }
 
-export type AdmissionResult =
+type AdmissionResult =
   | { readonly ok: true; readonly admission: Admission }
   | { readonly ok: false; readonly retryAfterMs: number };
 

@@ -5,11 +5,11 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } f
 import { chmod, copyFile, open, rename, unlink } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
-export const JAR_DIR_MODE = 0o700;
-export const JAR_FILE_MODE = 0o600;
+const JAR_DIR_MODE = 0o700;
+const JAR_FILE_MODE = 0o600;
 const BACKUP_SUFFIX = ".bak";
 
-export type JarLogger = (message: string) => void;
+type JarLogger = (message: string) => void;
 
 /** Contexte Playwright réduit à la persistance du jar. */
 export interface JarContext {
@@ -45,7 +45,7 @@ function ensureJarDir(path: string, log: JarLogger): void {
 }
 
 /** Supprime les temporaires laissés par une écriture interrompue. */
-export function cleanupJarTemps(path: string, log: JarLogger = () => {}): void {
+function cleanupJarTemps(path: string, log: JarLogger = () => {}): void {
   const dir = dirname(path);
   const base = basename(path);
   let entries: string[];

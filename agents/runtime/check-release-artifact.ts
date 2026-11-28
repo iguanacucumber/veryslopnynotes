@@ -26,7 +26,7 @@ export const PERMISSION_ALLOWLIST: readonly string[] = [
   "fr.veryslopnynotes.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 ];
 
-export interface ArtifactFile {
+interface ArtifactFile {
   path: string;
   bytes: Uint8Array;
 }
@@ -48,7 +48,7 @@ export interface ReleaseSources {
   notices: ReadonlyMap<string, Uint8Array>;
 }
 
-export interface ReleaseOptions {
+interface ReleaseOptions {
   certs?: string;
   allowlist?: readonly string[];
 }
@@ -63,7 +63,7 @@ export function certificateErrors(certs: string): string[] {
   return [];
 }
 
-export function versionErrors(artifact: Artifact, sources: ReleaseSources): string[] {
+function versionErrors(artifact: Artifact, sources: ReleaseSources): string[] {
   const errors: string[] = [];
   if (sources.packageVersion.trim() === "") errors.push("versionName Android absente");
   if (sources.packageVersionCode.trim() === "") errors.push("versionCode Android absent");
@@ -108,7 +108,7 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
-export function noticeErrors(artifact: Artifact, notices: ReleaseSources["notices"]): string[] {
+function noticeErrors(artifact: Artifact, notices: ReleaseSources["notices"]): string[] {
   const errors: string[] = [];
   for (const [path, expected] of notices) {
     const file = artifact.files.find((candidate) => candidate.path === path);
@@ -121,7 +121,7 @@ export function noticeErrors(artifact: Artifact, notices: ReleaseSources["notice
   return errors;
 }
 
-export function secretErrors(files: readonly ArtifactFile[]): string[] {
+function secretErrors(files: readonly ArtifactFile[]): string[] {
   const errors: string[] = [];
   for (const file of files) {
     // Les dex portent les constantes compilées (BuildConfig) ; les assets les
@@ -142,7 +142,7 @@ export function secretErrors(files: readonly ArtifactFile[]): string[] {
   return errors;
 }
 
-export function permissionErrors(
+function permissionErrors(
   permissions: readonly string[],
   allowlist: readonly string[] = PERMISSION_ALLOWLIST,
 ): string[] {
@@ -226,7 +226,7 @@ function sdkDirs(args: Args, env: NodeJS.ProcessEnv): string[] {
 }
 
 /** `aapt` du build-tools le plus récent, sinon null. */
-export function findAapt(args: Args = {}, env: NodeJS.ProcessEnv = process.env): string | null {
+function findAapt(args: Args = {}, env: NodeJS.ProcessEnv = process.env): string | null {
   for (const sdk of sdkDirs(args, env)) {
     const buildTools = join(sdk, "build-tools");
     if (!existsSync(buildTools)) continue;

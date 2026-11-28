@@ -19,7 +19,7 @@ export function sessionKnown(status: SessionStatus | null): boolean {
   return status !== null;
 }
 
-export interface SessionView {
+interface SessionView {
   /** `null` = le natif n'a pas encore répondu. */
   status: SessionStatus | null;
   open: boolean;

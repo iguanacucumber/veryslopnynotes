@@ -19,9 +19,9 @@ const CONFIG = join(ROOT, "web", "vite.config.ts");
 const DEFAULT_OUT_DIR = join(ROOT, "android", "app", "src", "main", "assets", "web");
 
 /** Plafond d'un essai, en ms : un build normal prend ~1 s. */
-export const BUILD_TIMEOUT_MS = 60_000;
+const BUILD_TIMEOUT_MS = 60_000;
 
-export interface BuildAttempt {
+interface BuildAttempt {
   /** Code de sortie (null si le processus est mort par signal). */
   code: number | null;
   signal: string | null;
@@ -33,7 +33,7 @@ export interface BuildAttempt {
   dead: boolean;
 }
 
-export interface BuildOutcome {
+interface BuildOutcome {
   ok: boolean;
   attempts: BuildAttempt[];
 }

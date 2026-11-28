@@ -3,7 +3,7 @@
 // champ sous le clavier. On lit le viewport VISUEL, on publie `--app-height`
 // et les éléments fixes du bas remontent de `--keyboard-bottom`.
 
-export interface ViewportMetrics {
+interface ViewportMetrics {
   /** Hauteur visible (px). */
   height: number;
   /** Hauteur du clavier (px) : 0 quand il est fermé. */

@@ -5,18 +5,18 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 /** Total des fontes WOFF2 du bundle, gzip compris. */
-export const FONT_BUDGET_GZIP_BYTES = 180 * 1024;
+const FONT_BUDGET_GZIP_BYTES = 180 * 1024;
 
 /** Plafond par fichier : un TTF complet (~90 Ko gzip) ne peut pas passer. */
-export const FONT_MAX_GZIP_BYTES = 40 * 1024;
+const FONT_MAX_GZIP_BYTES = 40 * 1024;
 
-export interface FontSize {
+interface FontSize {
   name: string;
   bytes: number;
   gzip: number;
 }
 
-export interface FontBudget {
+interface FontBudget {
   fonts: FontSize[];
   totalBytes: number;
   totalGzip: number;
@@ -24,7 +24,7 @@ export interface FontBudget {
   failures: string[];
 }
 
-export interface FontBudgetLimits {
+interface FontBudgetLimits {
   totalGzip: number;
   maxGzip: number;
 }

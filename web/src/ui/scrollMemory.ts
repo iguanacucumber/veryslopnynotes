@@ -1,4 +1,4 @@
-export type NavigationType = "POP" | "PUSH" | "REPLACE";
+type NavigationType = "POP" | "PUSH" | "REPLACE";
 
 export interface ScrollPosition {
   key: string;
@@ -6,7 +6,7 @@ export interface ScrollPosition {
   y: number;
 }
 
-export interface ScrollDecision {
+interface ScrollDecision {
   /** Positions à mémoriser avant de quitter la localisation courante. */
   save: ScrollPosition[];
   /** Cible du scroll, `null` pour laisser la page en place. */

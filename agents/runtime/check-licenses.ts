@@ -20,15 +20,15 @@ const LOCK_PATH = "bun.lock";
 const CATALOG_PATH = "android/gradle/libs.versions.toml";
 const MPL = "MPL-2.0";
 
-export type Scope = "build-only" | "test-only";
+type Scope = "build-only" | "test-only";
 
-export interface LicenseEntry {
+interface LicenseEntry {
   license: string;
   scope?: Scope;
   reason?: string;
 }
 
-export interface LicenseFamily extends LicenseEntry {
+interface LicenseFamily extends LicenseEntry {
   match: string;
 }
 
@@ -59,7 +59,7 @@ interface Catalog {
   plugins?: Record<string, CatalogEntry>;
 }
 
-export interface LicenseReport {
+interface LicenseReport {
   errors: string[];
   bun: number;
   gradle: number;
@@ -84,7 +84,7 @@ function bunEntry(inventory: Inventory, name: string): LicenseEntry | undefined 
 
 /** Noms atteignables depuis les `dependencies` (pas `devDependencies`) de la
  *  racine. Le lock ne distingue pas prod/dev par paquet ; la racine, si. */
-export function productionClosure(lock: Lock): Set<string> {
+function productionClosure(lock: Lock): Set<string> {
   const edges = new Map<string, string[]>();
   for (const value of Object.values(lock.packages ?? {})) {
     if (!Array.isArray(value) || typeof value[0] !== "string") continue;

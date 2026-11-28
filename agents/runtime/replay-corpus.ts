@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { CORPUS_DIR } from "./corpus-path";
 
 const ROOT = join(import.meta.dir, "..", "..");
-export const EXPECTED_DIR = join(ROOT, "node_modules", ".cache", "corpus-expected");
+const EXPECTED_DIR = join(ROOT, "node_modules", ".cache", "corpus-expected");
 
 /**
  * Canonique compact : clés triées, `undefined` omis, tableaux intacts. Même
@@ -75,7 +75,7 @@ export function replayCorpus(dir: string = CORPUS_DIR): Record<string, string> {
 }
 
 /** Vide `<domaine>.expected.json`. `dir` injectable. */
-export function writeExpected(corpus: Record<string, string>, dir: string = EXPECTED_DIR): string[] {
+function writeExpected(corpus: Record<string, string>, dir: string = EXPECTED_DIR): string[] {
   mkdirSync(dir, { recursive: true });
   const written: string[] = [];
   for (const domain of Object.keys(corpus).sort()) {

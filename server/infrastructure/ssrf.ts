@@ -36,7 +36,7 @@ export const systemResolver: HostResolver = async (host: string) => {
   return entries.map((entry) => entry.address);
 };
 
-export type HostVerdict =
+type HostVerdict =
   /** Hôte public : aucune adresse privée obtenue. */
   | "public"
   /** Littéral privé, ou nom qui résout vers une IP privée. */
@@ -45,7 +45,7 @@ export type HostVerdict =
   | "unresolved";
 
 /** Verdict + adresses : l'appelant peut épingler une adresse déjà validée. */
-export interface HostResolution {
+interface HostResolution {
   readonly verdict: HostVerdict;
   /** Adresses publiques validées ; vide pour un littéral public ou un refus. */
   readonly addresses: readonly string[];
@@ -107,7 +107,7 @@ export async function checkPublicHost(
   return (await resolvePublicHost(host, resolve, signal)).verdict;
 }
 
-export interface PinnedFetchInit {
+interface PinnedFetchInit {
   readonly signal?: AbortSignal;
   readonly method?: string;
   readonly headers?: Record<string, string>;

@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 export const SCHEMA_VERSION = 1;
 export const BASELINE_PATH = join(import.meta.dir, "..", "..", "apk-size-baseline.json");
 
-export interface ApkSizeBaseline {
+interface ApkSizeBaseline {
   schema: 1;
   unit: "bytes";
   apk: string;
@@ -17,7 +17,7 @@ export interface ApkSizeBaseline {
   budgetBytes: number;
 }
 
-export interface ApkSizeVerdict {
+interface ApkSizeVerdict {
   sizeBytes: number;
   budgetBytes: number;
   headroomBytes: number;

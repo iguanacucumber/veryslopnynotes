@@ -14,8 +14,6 @@ export type TimetableStatus = (typeof TIMETABLE_STATUSES)[number];
 /** Bornes des libellés d'EDT (données externes bornées, jamais interprétées, I6). */
 export const TIMETABLE_ROOM_MAX_CHARS = 100;
 export const TIMETABLE_TEACHER_MAX_CHARS = 100;
-/** Fenêtre de semaine : 7 jours demandés, 14 jours max (borne d'entrée du routeur). */
-export const TIMETABLE_WEEK_MAX_SPAN_DAYS = 14;
 
 export interface TimetableEntry {
   readonly id: string;
