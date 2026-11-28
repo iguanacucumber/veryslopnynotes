@@ -26,9 +26,11 @@ on:
 permissions:
   contents: read
 
+# Annulation réservée aux PR : le run hebdomadaire et ceux de `main` ne sont
+# pas des états intermédiaires d'une même revue.
 concurrency:
   group: codeql-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   analyze:
@@ -104,6 +106,19 @@ jobs:
           printf '\n84831b9409646a918e30573bab4c9c91346d8abd\n' > "$sdk/licenses/android-sdk-preview-license"
           echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+
+      # MÊME cache Gradle que le gate : l'analyse compile les mêmes modules.
+      # `continue-on-error` porte sur le cache SEUL — jamais sur l'analyse.
+      - name: Cache Gradle
+        if: matrix.language == 'java-kotlin'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/9.9.2
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle.properties', 'android/build.gradle.kts', 'android/settings.gradle.kts', 'android/*/build.gradle.kts') }}
 
       # `buildWebUi` exige le bundle web, inutile à l'analyse Kotlin, comme dans
       # le gate. Les tâches visent les sources de production des quatre modules.

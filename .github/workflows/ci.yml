@@ -54,12 +54,15 @@ on:
 permissions:
   contents: read
 
-# Deux jobs : le gate complet, et le smoke navigateur. Les étapes DU GATE sont
-# déjà parallélisées par `check.ts` ; le smoke tourne à côté pour rendre son
-# verdict sans attendre la compilation Android.
+# Jobs indépendants : gate, couverture, smoke navigateur et émulateurs. Les
+# étapes DU GATE sont déjà parallélisées par `check.ts` ; le smoke tourne à
+# côté pour rendre son verdict sans attendre la compilation Android.
+# Annulation RÉSERVÉE aux PR : un run de `main` vérifie un commit déjà
+# fusionné (ADR-011, contrôle a posteriori) et doit aller au bout, même si un
+# push suivant démarre. Une PR, elle, n'a qu'un état courant à prouver.
 concurrency:
   group: gate-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -88,6 +91,15 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Cache d'installation Bun : le dossier global est adressé par contenu,
+      # la clé suit le lockfile. Une panne de cache ralentit, elle ne rougit pas.
+      - name: Cache Bun
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
       # LE CACHE GRADLE. Sans lui, chaque run retélécharge la distribution
       # Gradle (165 Mo), les dépendances AGP/Kotlin/AndroidX (213 Mo) et
       # REFAIT les transformations AAR (353 Mo) : 139 s à froid contre 28 s
@@ -102,6 +114,9 @@ jobs:
       # jars de plugins rend la construction `--offline` ILLISIBLE (l'analyse
       # d'instrumentation ne se désérialise plus). La clé est datée des
       # versions : un changement de version la casse et repart de zéro.
+      #
+      # La MÊME clé sert aux jobs émulateur, release et CodeQL : les
+      # dépendances sont identiques, un cache chaud profite à tous.
       #
       # `continue-on-error` : un cache est une OPTIMISATION, jamais une
       # condition de verdeur. Une panne du service de cache ne doit pas
@@ -322,6 +337,15 @@ jobs:
         with:
           bun-version: "1.4.5"
 
+      # Cache d'installation Bun : le dossier global est adressé par contenu,
+      # la clé suit le lockfile. Une panne de cache ralentit, elle ne rougit pas.
+      - name: Cache Bun
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
       # La parité exige le compilateur ÉPINGLÉ (I34) : sans lui, JaCoCo ne
       # verrait aucun code Kotlin et la mesure serait un faux zéro.
       - name: JDK 17
@@ -403,6 +427,15 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.4.5"
+
+      # Cache d'installation Bun : le dossier global est adressé par contenu,
+      # la clé suit le lockfile. Une panne de cache ralentit, elle ne rougit pas.
+      - name: Cache Bun
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
       - name: Dépendances
         run: bun install --frozen-lockfile
@@ -508,6 +541,28 @@ jobs:
           "$sdkmanager" --install "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
           echo "$sdk/platform-tools" >> "$GITHUB_PATH"
 
+      # MÊME cache Gradle que le gate : cet APK debug compile les mêmes
+      # modules et les mêmes dépendances. Une clé propre au job ne partagerait
+      # rien et repaierait 139 s à froid à chaque run.
+      - name: Cache Gradle
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/9.9.2
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle.properties', 'android/build.gradle.kts', 'android/settings.gradle.kts', 'android/*/build.gradle.kts') }}
+
+      # Cache d'installation Bun : le dossier global est adressé par contenu,
+      # la clé suit le lockfile. Une panne de cache ralentit, elle ne rougit pas.
+      - name: Cache Bun
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
       - name: Dépendances
         run: |
           set -euo pipefail
@@ -590,6 +645,8 @@ jobs:
           "$sdkmanager" --install "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
           echo "$sdk/platform-tools" >> "$GITHUB_PATH"
 
+      # MÊME clé que le gate : les dépendances et les transformations AAR sont
+      # identiques, quelle que soit la tâche Gradle demandée par le job.
       - name: Cache Gradle
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         continue-on-error: true
@@ -598,7 +655,16 @@ jobs:
             ~/.gradle/wrapper/dists
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/9.9.2
-          key: gradle-emulator-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle.properties', 'android/build.gradle.kts', 'android/settings.gradle.kts', 'android/*/build.gradle.kts') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle.properties', 'android/build.gradle.kts', 'android/settings.gradle.kts', 'android/*/build.gradle.kts') }}
+
+      # Cache d'installation Bun : le dossier global est adressé par contenu,
+      # la clé suit le lockfile. Une panne de cache ralentit, elle ne rougit pas.
+      - name: Cache Bun
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
       - name: Dépendances
         run: |

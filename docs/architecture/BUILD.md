@@ -36,7 +36,7 @@ erreur, Expected/Received, PREMIER hunk, 10 échecs max ; log complet dans
 - **`ALLOW_SKIP_ANDROID=1`** : opt-in EXPLICITE pour assumer le skip de la compile Kotlin hors merge (poste sans outillage). Le skip reste bruyant.
 - **`MAKEFLAGS` / `make -i`** (#523) : ferait ignorer l'échec d'une recette et verdir un gate rouge. Le harnais lance les make enfants sans `MAKEFLAGS`, et `check` est une `$(error)` de MAKE (ignorée par `-i`) qui refuse tout code ≠ 0.
 - **Gate en deux phases** : `check-run` écrit le code de sortie, `check` refuse tout code ≠ 0 par `$(error)`. Sans statut, le gate n'a pas tourné = échec.
-- **CI** : rejoue exactement le même gate (`make check`), cache dépendances + port de parité, jamais le build cache Gradle.
+- **CI** : même gate (`make check`), caches Gradle/Bun/parité, annulation réservée aux PR ; jamais le build cache.
 
 ### Port de parité : un jar à froid, des morceaux à chaud
 
