@@ -79,7 +79,7 @@ describe("aide et FAQ (#946)", () => {
 
   test("la route est branchée, visitée par le smoke et atteignable depuis Réglages", () => {
     const app = source("web/src/App.tsx");
-    expect(app).toContain('import HelpRoute from "./routes/help"');
+    expect(app).toContain('lazy(() => import("./routes/help"))');
     expect(app).toContain('<Route path="/help" element={<HelpRoute />} />');
 
     const smoke = source("web/src/smoke-routes.ts");

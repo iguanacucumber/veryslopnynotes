@@ -1,30 +1,35 @@
-import { Component, useEffect, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { bridge } from "./bridge/client";
 import type { SessionStatus } from "./bridge/types";
 import { AppProvider, useApp } from "./ui/AppContext";
 import { Shell } from "./ui/AppShell";
+import { BareRouteFallback } from "./ui/RouteFallback";
 import { SessionGate } from "./ui/SessionGate";
 import { mustPair, storageUnavailable } from "./lib/session";
-import IndexRoute from "./routes/index";
-import CalendarRoute from "./routes/calendar";
-import GradesRoute from "./routes/grades";
-import TasksRoute from "./routes/tasks";
-import ProfileRoute from "./routes/profile";
-import SettingsRoute from "./routes/settings";
-import HelpRoute from "./routes/help";
-import AboutRoute from "./routes/about";
-import LicensesRoute from "./routes/licenses";
-import PairingRoute from "./routes/pairing";
-import MessagesRoute from "./routes/messages";
-import AttendanceRoute from "./routes/attendance";
-import SanctionsRoute from "./routes/sanctions";
-import NewsRoute from "./routes/news";
-import CanteenRoute from "./routes/canteen";
-import AlertsRoute from "./routes/alerts";
-import RevisionSheetsRoute from "./routes/revision-sheets";
-import CourseNotesRoute from "./routes/course-notes";
-import ProfRoute from "./routes/prof";
+
+// Les écrans pèsent l'essentiel du bundle : chacun arrive dans son chunk à la
+// première visite. Un retour vers un écran déjà vu ne recharge rien (module
+// mémorisé par le moteur), donc l'historique et sa position restent intacts.
+const IndexRoute = lazy(() => import("./routes/index"));
+const CalendarRoute = lazy(() => import("./routes/calendar"));
+const GradesRoute = lazy(() => import("./routes/grades"));
+const TasksRoute = lazy(() => import("./routes/tasks"));
+const ProfileRoute = lazy(() => import("./routes/profile"));
+const SettingsRoute = lazy(() => import("./routes/settings"));
+const HelpRoute = lazy(() => import("./routes/help"));
+const AboutRoute = lazy(() => import("./routes/about"));
+const LicensesRoute = lazy(() => import("./routes/licenses"));
+const PairingRoute = lazy(() => import("./routes/pairing"));
+const MessagesRoute = lazy(() => import("./routes/messages"));
+const AttendanceRoute = lazy(() => import("./routes/attendance"));
+const SanctionsRoute = lazy(() => import("./routes/sanctions"));
+const NewsRoute = lazy(() => import("./routes/news"));
+const CanteenRoute = lazy(() => import("./routes/canteen"));
+const AlertsRoute = lazy(() => import("./routes/alerts"));
+const RevisionSheetsRoute = lazy(() => import("./routes/revision-sheets"));
+const CourseNotesRoute = lazy(() => import("./routes/course-notes"));
+const ProfRoute = lazy(() => import("./routes/prof"));
 
 /** Écran de secours : message borné (aucune pile, aucun texte d'exception qui
  *  peut contenir une donnée scolaire), seul recours = recharger. `#main` reste
@@ -113,6 +118,16 @@ function Gate({ children }: { children: ReactNode }) {
   return <SessionGate status={session}>{children}</SessionGate>;
 }
 
+/** L'appairage vit hors coquille : sa propre attente garde `#main` et les
+ *  zones sûres. */
+function PairingBoundary() {
+  return (
+    <Suspense fallback={<BareRouteFallback />}>
+      <PairingRoute />
+    </Suspense>
+  );
+}
+
 export function App() {
   return (
     <ErrorBoundary>
@@ -144,7 +159,7 @@ export function App() {
               <Route path="/fiches" element={<Navigate to="/revision-sheets" replace />} />
               <Route path="/cahier" element={<Navigate to="/course-notes" replace />} />
             </Route>
-            <Route path="/pairing" element={<PairingRoute />} />
+            <Route path="/pairing" element={<PairingBoundary />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Gate>
