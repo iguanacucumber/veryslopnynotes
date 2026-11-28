@@ -231,7 +231,9 @@
    gouttière, carte 18 px, barre de matière 6 px. */
 .tt-lesson {
   display: grid;
-  grid-template-columns: 60px minmax(0, 1fr);
+  /* L'heure grandit avec le zoom texte : une colonne figée à 60 px rognait
+     « 09:00 » sur la gauche dès 200 %. */
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 12px;
   align-items: stretch;
   margin-bottom: 6px;
@@ -246,7 +248,7 @@
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  width: 60px;
+  min-width: 60px;
   padding-top: 12px;
   font-variant-numeric: tabular-nums;
 }

@@ -7,9 +7,11 @@
 }
 
 /* Le fil occupe la hauteur utile : en-tête et dock sont déjà soustraits par
-   la coquille. Sans cette hauteur, la page ET le journal défilaient ensemble. */
+   la coquille. C'est une hauteur MINIMALE : en paysage, 240 px ne suffisent pas
+   aux réglages, au compositeur et à la note de bas de page ; une hauteur figée
+   les laissait déborder sous le dock. Le fil garde sa réserve, la page défile. */
 .teacher--chat {
-  height: max(
+  min-height: max(
     240px,
     calc(
       var(--app-height) - 56px - var(--safe-top) - 8px - var(--tabbar-h) - 20px -
