@@ -27,7 +27,9 @@
          LABEL de l'app au-dessus de la WebView (+ 56 dp perdus). -->
     <!-- AUCUNE sauvegarde automatique : les payloads Pronote sont écrits EN
          CLAIR dans `filesDir/offline/`. `allowBackup="false"` coupe le cloud ;
-         `dataExtractionRules` coupe le transfert appareil-à-appareil (API 31+). -->
+         `fullBackupContent="false"` ferme la sauvegarde des API 26–30 même si
+         `allowBackup` changeait ; `dataExtractionRules` coupe le transfert
+         appareil-à-appareil (API 31+). -->
     <application
         android:label="VerySlopyNyNotes"
         android:icon="@mipmap/ic_launcher"
@@ -36,13 +38,18 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:allowBackup="false"
+        android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
         tools:targetApi="33">
         <!-- zxing déclare `clearTaskOnLaunch="true"` : ouvrir le scan détruirait
-             l'assistant. Annulé, et aperçu forcé en portrait comme l'écran du QR. -->
+             l'assistant. Annulé, et aperçu forcé en portrait comme l'écran du QR.
+             `exported="false"` explicite : l'activité de la bibliothèque n'a
+             aucune raison d'être un point d'entrée, même si un futur AAR
+             change ses attributs. -->
         <activity
             android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            android:exported="false"
             android:clearTaskOnLaunch="false"
             android:screenOrientation="portrait"
             tools:node="merge"

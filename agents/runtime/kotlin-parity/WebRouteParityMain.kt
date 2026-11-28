@@ -6,6 +6,7 @@
 //
 //   - `{"op":"route","url":"…#/grades"}` → `{"path":"/grades"}` (ou `null`)
 //   - `{"op":"state","path":"/grades"}`  → `{"path":"/grades"}` (ou `null`)
+//   - `{"op":"deep","host":"grades","debug":true}` → `{"path":"/grades"}`
 //   - `{"op":"routes"}`                  → `{"routes":["/","/alerts",…]}`
 //   - `{"op":"meta"}`                    → `{"home":"/","key":"…"}`
 package fr.veryslopnynotes.webroute
@@ -14,6 +15,7 @@ import fr.veryslopnynotes.app.HOME_ROUTE
 import fr.veryslopnynotes.app.ROUTE_STATE_KEY
 import fr.veryslopnynotes.app.WEB_ROUTES
 import fr.veryslopnynotes.app.WEB_SUBROUTES
+import fr.veryslopnynotes.app.deepLinkRoute
 import fr.veryslopnynotes.app.routePathFromState
 import fr.veryslopnynotes.app.routePathFromUrl
 import fr.veryslopnynotes.pronote.JVal
@@ -34,6 +36,11 @@ private fun JVal.Obj.text(key: String): String? = when (val v = fields[key]) {
     else -> throw IllegalArgumentException("pilote: $key n'est pas un texte")
 }
 
+/** Un booléen de l'opération ; absent = faute du test. */
+private fun JVal.Obj.bool(key: String): Boolean =
+    (fields[key] as? JVal.Bool)?.value
+        ?: throw IllegalArgumentException("pilote: $key absent ou non booléen")
+
 /** Une route : le chemin, ou `null` (aucune route). */
 private fun route(path: String?): JVal = path?.let { JVal.Str(it) } ?: JVal.Null
 
@@ -46,6 +53,10 @@ private class Driver {
             "route" -> JVal.Obj(linkedMapOf("path" to route(routePathFromUrl(op.text("url")))))
             // La route RELUE dans l'état sauvegardé.
             "state" -> JVal.Obj(linkedMapOf("path" to route(routePathFromState(op.text("path")))))
+            // La route d'un deep link, refusée hors debug.
+            "deep" -> JVal.Obj(
+                linkedMapOf("path" to route(deepLinkRoute(op.text("host"), op.bool("debug")))),
+            )
             // Les routes servies : la liste du contrat.
             "routes" -> JVal.Obj(
                 linkedMapOf("routes" to JVal.Arr((WEB_ROUTES + WEB_SUBROUTES).sorted().map { JVal.Str(it) })),

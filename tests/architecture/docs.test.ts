@@ -382,8 +382,9 @@ describe("registre d'invariants", () => {
       // Marge : 9 500.
       ["docs/architecture/BUILD.md", 9_500],
       // +1 000 mort du rendu (#866), +580 FLAG_SECURE (#898), +600 réseau
-      // local (#896). Marge : 12 000.
-      ["android/README.md", 12_000],
+      // local (#896), +600 manifeste (#1262 : exports, sauvegarde, deep links).
+      // Marge : 12 600.
+      ["android/README.md", 12_600],
       // +3 200 pour le mode démo (#1244), +400 pour la mesure du bundle
       // initial (#1261). Marge : 7 800.
       ["web/README.md", 7_800],

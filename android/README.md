@@ -65,6 +65,18 @@ et le débogage WebView en ont besoin, au prix d'un aperçu des récents visible
 Limites : pas de verrou propre (appareil déverrouillé = lecture), ni root/OS
 compromis. Les exports et téléchargements restent des fichiers lisibles.
 
+## Manifeste
+
+Seul `MainActivity` est exporté sans permission ; les composants des
+bibliothèques sont soit `exported="false"` explicite, soit derrière une
+permission système (`BIND_JOB_SERVICE`, `DUMP`). Les deep links
+`veryslopnynotes://<route>` ne vivent que dans `src/debug` ; même par
+intention explicite, l'activité les refuse en release (`BuildConfig.DEBUG`).
+
+Aucune sauvegarde : `allowBackup="false"`, `fullBackupContent="false"` pour
+les API 26–30 et `dataExtractionRules` pour le transfert appareil-à-appareil
+des API 31+. Le FileProvider ne sert que `cacheDir/{attachments,exports,photos}`.
+
 ## Serveur facultatif : scraper de manuels
 
 Le serveur n'est pas nécessaire pour Pronote ou l'assistant IA. Il ne sert qu'au

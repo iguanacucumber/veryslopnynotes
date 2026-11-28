@@ -31,6 +31,12 @@ async function routeFromState(path: string | null): Promise<string | null> {
   return res.path;
 }
 
+/** Route d'un deep link `veryslopnynotes://<hôte>`, lue par le VRAI Kotlin. */
+async function deepRoute(host: string | null, debug: boolean): Promise<string | null> {
+  const res = JSON.parse(await link!.ask({ op: "deep", host, debug })) as { path: string | null };
+  return res.path;
+}
+
 /** Les routes servies, lues dans le VRAI Kotlin. */
 async function servedRoutes(): Promise<string[]> {
   const res = JSON.parse(await link!.ask({ op: "routes" })) as { routes: string[] };
@@ -71,6 +77,22 @@ describe("route de l'interface web (#400)", () => {
     expect(await routeFromUrl(`${INDEX}#/messages/new`)).toBe("/messages/new");
     expect(await routeFromState("/messages/d1")).toBe("/messages/d1");
     expect(await routeFromUrl(`${INDEX}#/messages/d1/messages`)).toBeNull();
+  });
+
+  test.skipIf(skip)("un deep link n'ouvre une route qu'en debug", async () => {
+    // En release, aucun filtre VIEW : une intention explicite vers MainActivity
+    // ne doit pas contourner cette absence de point d'entrée.
+    expect(await deepRoute("grades", true)).toBe("/grades");
+    expect(await deepRoute("index", true)).toBe("/");
+    expect(await deepRoute("grades", false)).toBeNull();
+    expect(await deepRoute("index", false)).toBeNull();
+  });
+
+  test.skipIf(skip)("un hôte de deep link hors contrat n'ouvre rien", async () => {
+    for (const host of ["secret", "../grades", "grades/../secret", ""]) {
+      expect({ host, path: await deepRoute(host, true) }).toEqual({ host, path: null });
+    }
+    expect(await deepRoute(null, true)).toBeNull();
   });
 
   // Le chemin de la route est CONSERVÉ dans l'état sauvegardé, puis RELU tel quel.
