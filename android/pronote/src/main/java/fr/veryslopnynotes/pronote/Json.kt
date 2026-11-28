@@ -64,7 +64,7 @@ object Json {
     fun utf8Size(value: JVal): Int = when (value) {
         is JVal.Null -> 4
         is JVal.Bool -> if (value.value) 4 else 5
-        is JVal.Num -> jsNumber(value.value).length
+        is JVal.Num -> jsNumberLength(value.value)
         is JVal.Str -> 2 + escapedUtf8Size(value.value)
         is JVal.Arr -> 2 + value.items.sumOf { utf8Size(it) } + (value.items.size - 1).coerceAtLeast(0)
         is JVal.Obj -> {
@@ -307,7 +307,30 @@ object Json {
 
         private fun parseStr(): String {
             pos++
-            val out = StringBuilder()
+            val start = pos
+            var i = pos
+            // Cas COURANT : aucune échappée ni contrôle. Une seule copie
+            // (substring) au lieu d'un StringBuilder alimenté caractère par
+            // caractère — les charges PRONOTE sont surtout du texte.
+            while (i < text.length) {
+                val c = text[i]
+                if (c == '"' || c == '\\' || c < ' ') break
+                i++
+            }
+            if (i >= text.length) {
+                pos = i
+                fail("chaîne non fermée")
+            }
+            if (text[i] == '"') {
+                pos = i + 1
+                return text.substring(start, i)
+            }
+            if (text[i] < ' ') {
+                pos = i + 1
+                fail("contrôle brut en chaîne")
+            }
+            val out = StringBuilder(i - start + 16).append(text, start, i)
+            pos = i
             while (true) {
                 if (pos >= text.length) fail("chaîne non fermée")
                 val c = text[pos++]
@@ -372,6 +395,23 @@ object Json {
             return JVal.Num(text.substring(start, pos).toDouble())
         }
     }
+}
+
+/** Longueur de `jsNumber`, sans matérialiser la chaîne pour un entier exact. */
+private fun jsNumberLength(d: Double): Int {
+    if (d.isNaN() || d.isInfinite()) return 4 // "null"
+    if (d == 0.0) return 1
+    val a = kotlin.math.abs(d)
+    if (a <= 9007199254740992.0 && a == kotlin.math.floor(a)) {
+        var n = a.toLong()
+        var digits = 1
+        while (n >= 10L) {
+            n /= 10L
+            digits++
+        }
+        return digits + if (d < 0) 1 else 0
+    }
+    return jsNumber(d).length
 }
 
 /**

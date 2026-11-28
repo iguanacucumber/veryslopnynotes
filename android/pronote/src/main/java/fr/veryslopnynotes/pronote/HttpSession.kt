@@ -18,6 +18,15 @@ internal const val DEFAULT_REQUEST_DEADLINE_MS = 15_000L
 private const val CONNECT_TIMEOUT_MS = 15_000L
 /** Tranche de lecture : permet de voir un abandon SANS attendre l'échéance totale. */
 private const val READ_SLICE_MS = 2_000L
+/**
+ * Tampon d'ENTRÉE du décompresseur gzip. Le défaut de `GZIPInputStream` (512
+ * octets) fait un appel d'inflation par demi-Kio : mesuré ~2x plus lent sur
+ * une réponse de 1 Mio.
+ */
+internal const val GZIP_BUFFER_BYTES = 8192
+
+/** Décompresseur gzip avec le tampon d'ENTRÉE de production (voir [GZIP_BUFFER_BYTES]). */
+internal fun gzipInput(input: java.io.InputStream): GZIPInputStream = GZIPInputStream(input, GZIP_BUFFER_BYTES)
 
 /**
  * Copie [input] vers [output] en refusant au-delà de [maxBytes] OCTETS lus.
@@ -301,8 +310,12 @@ class HttpSession(
         max: Int,
         deadline: RequestDeadline? = null,
         cancellation: RequestCancellation? = null,
+        hint: Int = 0,
     ): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
+        // Une taille ANNONCÉE évite les recopies de croissance du tampon.
+        // Elle reste une indication : la borne réelle est vérifiée à la lecture.
+        val size = if (hint in 64..max) hint else 32
+        val out = java.io.ByteArrayOutputStream(size)
         stream.use { copyBounded(it, out, max, deadline, cancellation) }
         return out.toByteArray()
     }
@@ -340,10 +353,27 @@ class HttpSession(
     private fun gunzip(raw: ByteArray): ByteArray {
         if (raw.isEmpty()) return raw
         return try {
-            GZIPInputStream(java.io.ByteArrayInputStream(raw)).use { cappedBytes(it, MAX_RESPONSE_BYTES) }
+            val hint = gzipUncompressedSize(raw)
+            gzipInput(java.io.ByteArrayInputStream(raw))
+                .use { cappedBytes(it, MAX_RESPONSE_BYTES, hint = hint) }
         } catch (_: Exception) {
             raw
         }
+    }
+
+    /**
+     * ISIZE du trailer gzip (4 octets little-endian) : taille décompressée du
+     * DERNIER membre. Indication seulement — un flux multi-membres ou menteur
+     * fait juste grandir le tampon ; [MAX_RESPONSE_BYTES] borne la lecture.
+     */
+    private fun gzipUncompressedSize(raw: ByteArray): Int {
+        if (raw.size < 18) return 0
+        val n = raw.size
+        val size = (raw[n - 4].toLong() and 0xFF) or
+            ((raw[n - 3].toLong() and 0xFF) shl 8) or
+            ((raw[n - 2].toLong() and 0xFF) shl 16) or
+            ((raw[n - 1].toLong() and 0xFF) shl 24)
+        return if (size in 64..MAX_RESPONSE_BYTES.toLong()) size.toInt() else 0
     }
 
     fun request(method: String, url: String, opts: RequestOpts = RequestOpts()): HttpResponse =
@@ -427,7 +457,7 @@ class HttpSession(
             if (gzipped) {
                 val rawIn = java.io.FileInputStream(temp)
                 val gz = try {
-                    GZIPInputStream(rawIn)
+                    gzipInput(rawIn)
                 } catch (e: Exception) {
                     rawIn.close()
                     // Seul un en-tête qui n'est PAS du gzip garde les octets bruts.
@@ -592,7 +622,15 @@ class HttpSession(
                         content = ByteArray(0),
                     )
                 }
-                val raw: ByteArray = if (stream == null) ByteArray(0) else cappedBytes(stream, MAX_RESPONSE_BYTES, deadline, cancellation)
+                // `Content-Length` décrit le corps REÇU (compressé ou non) :
+                // c'est la bonne taille du tampon brut. La taille décompressée
+                // vient de l'ISIZE, dans `gunzip`.
+                val bodyHint = header("content-length").firstOrNull()?.trim()?.toIntOrNull() ?: 0
+                val raw: ByteArray = if (stream == null) {
+                    ByteArray(0)
+                } else {
+                    cappedBytes(stream, MAX_RESPONSE_BYTES, deadline, cancellation, bodyHint)
+                }
                 deadline.check()
                 cancellation?.throwIfCancelled()
                 val bytes: ByteArray = if (gzipped) gunzip(raw) else raw

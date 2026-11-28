@@ -23,6 +23,7 @@ import fr.veryslopnynotes.pronote.PronoteClientLike
 import fr.veryslopnynotes.pronote.RequestCancellation
 import fr.veryslopnynotes.pronote.RequestOpts
 import fr.veryslopnynotes.pronote.enBytes
+import fr.veryslopnynotes.pronote.gzipInput
 import fr.veryslopnynotes.pronote.hexToBytes
 import fr.veryslopnynotes.pronote.jsNumber
 import fr.veryslopnynotes.pronote.md5
@@ -60,6 +61,14 @@ private fun ok(vararg pairs: Pair<String, JVal>): JVal.Obj = JVal.Obj(linkedMapO
  */
 private fun numberText(op: JVal.Obj, key: String = "value"): Double =
     (op.str(key) ?: "0").toDouble()
+
+/** Octets alloués par le fil courant, `-1` si la JVM ne mesure pas (hors HotSpot). */
+private fun allocatedBytes(): Long = try {
+    val bean = java.lang.management.ManagementFactory.getThreadMXBean()
+    if (bean is com.sun.management.ThreadMXBean) bean.currentThreadAllocatedBytes else -1L
+} catch (_: Throwable) {
+    -1L
+}
 
 /** Client minimal : une pièce jointe n'a besoin que du site et de la session. */
 private class AttachmentClient(override val communication: Communication) : PronoteClientLike {
@@ -350,6 +359,86 @@ private class Driver {
                     "size" to JVal.Num(Json.utf8Size(value).toDouble()),
                     "utf8" to JVal.Num(Json.stringify(value).toByteArray(Charsets.UTF_8).size.toDouble()),
                     "length" to JVal.Num(Json.utf8ByteLength(op.str("raw") ?: "").toDouble()),
+                )
+            }
+            "jsonBench" -> {
+                // Mesure du COÛT de traitement d'un payload déjà en mémoire :
+                // allocations du fil courant et durée. Échauffement AVANT la
+                // mesure (chargement de classes, JIT).
+                val text = op.str("text") ?: throw IllegalArgumentException("pilote: text absent")
+                val iterations = (op.num("iterations") ?: 5.0).toInt().coerceIn(1, 50)
+                repeat(2) { Json.parse(text) }
+                val value = Json.parse(text)
+                repeat(2) { Json.utf8Size(value); Json.stringify(value) }
+                val supported = allocatedBytes() >= 0L
+                var a0 = allocatedBytes()
+                var t0 = System.nanoTime()
+                repeat(iterations) { Json.parse(text) }
+                val parseNs = (System.nanoTime() - t0) / iterations
+                val parseBytes = (allocatedBytes() - a0) / iterations
+                a0 = allocatedBytes()
+                t0 = System.nanoTime()
+                repeat(iterations) { Json.utf8Size(value) }
+                val sizeNs = (System.nanoTime() - t0) / iterations
+                val sizeBytes = (allocatedBytes() - a0) / iterations
+                a0 = allocatedBytes()
+                t0 = System.nanoTime()
+                repeat(iterations) { Json.stringify(value) }
+                val stringifyNs = (System.nanoTime() - t0) / iterations
+                val stringifyBytes = (allocatedBytes() - a0) / iterations
+                ok(
+                    "supported" to JVal.Bool(supported),
+                    "parseBytes" to JVal.Num(parseBytes.toDouble()),
+                    "parseNs" to JVal.Num(parseNs.toDouble()),
+                    "sizeBytes" to JVal.Num(sizeBytes.toDouble()),
+                    "sizeNs" to JVal.Num(sizeNs.toDouble()),
+                    "stringifyBytes" to JVal.Num(stringifyBytes.toDouble()),
+                    "stringifyNs" to JVal.Num(stringifyNs.toDouble()),
+                    "size" to JVal.Num(Json.utf8Size(value).toDouble()),
+                    "utf8" to JVal.Num(Json.stringify(value).toByteArray(Charsets.UTF_8).size.toDouble()),
+                )
+            }
+            "httpBench" -> {
+                // Coût d'une réponse HTTP COMPLÈTE (corps compris), sans
+                // transporter le corps dans la réponse du pilote.
+                val session = sessions[(op.num("sid") ?: 0.0).toInt()] ?: throw IllegalArgumentException("pilote: sid inconnu")
+                val url = op.str("url") ?: throw IllegalArgumentException("pilote: url absent")
+                val iterations = (op.num("iterations") ?: 5.0).toInt().coerceIn(1, 50)
+                session.get(url)
+                val a0 = allocatedBytes()
+                val t0 = System.nanoTime()
+                var total = 0L
+                repeat(iterations) { total += session.get(url).text.length }
+                val ns = (System.nanoTime() - t0) / iterations
+                val bytes = (allocatedBytes() - a0) / iterations
+                ok(
+                    "supported" to JVal.Bool(allocatedBytes() >= 0L),
+                    "bytes" to JVal.Num(bytes.toDouble()),
+                    "ns" to JVal.Num(ns.toDouble()),
+                    "textLength" to JVal.Num((total / iterations).toDouble()),
+                )
+            }
+            "gzipReads" -> {
+                // Nombre d'appels de lecture SOUS le décompresseur : un tampon
+                // d'entrée trop petit multiplie les appels d'inflation.
+                val raw = java.util.Base64.getDecoder().decode(op.str("b64") ?: "")
+                var reads = 0
+                val counting = object : java.io.FilterInputStream(java.io.ByteArrayInputStream(raw)) {
+                    override fun read(): Int {
+                        reads++
+                        return super.read()
+                    }
+
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        reads++
+                        return super.read(b, off, len)
+                    }
+                }
+                val out = gzipInput(counting).use { it.readBytes() }
+                ok(
+                    "bytes" to JVal.Num(out.size.toDouble()),
+                    "reads" to JVal.Num(reads.toDouble()),
+                    "sum" to JVal.Num(out.fold(0L) { acc, b -> acc + (b.toInt() and 0xFF) }.toDouble()),
                 )
             }
             "commNew" -> {
