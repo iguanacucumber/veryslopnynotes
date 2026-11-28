@@ -1,5 +1,5 @@
 /** Décision de retour matériel : dialogues d'abord, puis route, sinon sortie. */
-export type BackDecision =
+type BackDecision =
   | { kind: "dialog" }
   | { kind: "route"; fallback: string }
   | { kind: "root" };

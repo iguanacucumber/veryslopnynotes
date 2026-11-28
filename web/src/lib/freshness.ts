@@ -5,7 +5,7 @@ import { relativeFr } from "./format";
  *  répondu ; `other` = refus, stockage ou donnée illisible. */
 export type FreshnessCause = "offline" | "network" | "other";
 
-export const FRESHNESS_CAUSE_LABEL: Record<FreshnessCause, string> = {
+const FRESHNESS_CAUSE_LABEL: Record<FreshnessCause, string> = {
   offline: "hors-ligne",
   network: "réseau indisponible",
   other: "erreur de lecture",
@@ -37,7 +37,7 @@ export function failureCause(
 
 /** « mis à jour il y a 2 h », « mis à jour le 16 oct. » : jamais une date
  *  inventée quand `fetchedAt` manque. */
-export function updatedAtLabel(fetchedAt: number | null | undefined, now: number = Date.now()): string {
+function updatedAtLabel(fetchedAt: number | null | undefined, now: number = Date.now()): string {
   if (fetchedAt === null || fetchedAt === undefined || !Number.isFinite(fetchedAt) || fetchedAt <= 0) {
     return "";
   }

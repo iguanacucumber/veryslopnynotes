@@ -18,7 +18,7 @@ export const LOG_PATH = "node_modules/.cache/gate-logs/android-compile.log";
 /** Plafond de lignes d'erreur affichées (le reste est compté). */
 export const MAX_LINES = 10;
 
-export interface KotlinError {
+interface KotlinError {
   /** Relatif au dépôt (absolu conservé s'il sort du dépôt). */
   file: string;
   line: number;
@@ -34,7 +34,7 @@ function repoRelative(path: string): string {
   return path.startsWith(prefix) ? path.slice(prefix.length) : path;
 }
 
-export function parseKotlinErrors(text: string): KotlinError[] {
+function parseKotlinErrors(text: string): KotlinError[] {
   const errors: KotlinError[] = [];
   for (const raw of text.split("\n")) {
     const m = E_LINE.exec(raw.replace(/\r$/, ""));

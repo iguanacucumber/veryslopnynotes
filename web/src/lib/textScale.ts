@@ -9,8 +9,8 @@ export const TEXT_SIZE_OPTIONS: ReadonlyArray<{ value: TextSizeChoice; label: st
 ];
 
 /** Miroir de `core/TextScale.kt` : bornes du zoom textuel. */
-export const MIN_TEXT_ZOOM = 50;
-export const MAX_TEXT_ZOOM = 200;
+const MIN_TEXT_ZOOM = 50;
+const MAX_TEXT_ZOOM = 200;
 
 /** Une valeur inconnue retombe sur le système, jamais sur un zoom inventé. */
 export function parseTextSize(raw: unknown): TextSizeChoice {

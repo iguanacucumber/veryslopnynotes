@@ -12,7 +12,7 @@ import {
 export { DEFAULT_SCHEME_ID, SCHEMES };
 export type { Palette, Scheme };
 
-export const SCHEME_IDS: ReadonlyArray<string> = SCHEMES.map((scheme) => scheme.id);
+const SCHEME_IDS: ReadonlyArray<string> = SCHEMES.map((scheme) => scheme.id);
 
 export function schemeById(id: string): Scheme {
   return SCHEMES.find((scheme) => scheme.id === id) ?? SCHEMES[0]!;

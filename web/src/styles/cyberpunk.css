@@ -239,11 +239,6 @@
   box-shadow: 0 0 18px -7px var(--cyber-glow);
 }
 
-:root[data-scheme="cyberpunk"] .ai-turn--user {
-  border: 1px solid var(--cyber-line);
-  border-radius: 8px;
-}
-
 :root[data-scheme="cyberpunk"] .ai-pulse {
   box-shadow: 0 0 12px var(--cyber-glow);
 }

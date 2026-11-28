@@ -7,7 +7,7 @@
 // `-beta.N`. Une bêta est donc TOUJOURS sous sa finale, et la bêta du patch
 // suivant reste au-dessus de la finale précédente : beta→finale s'installe
 // sans désinstallation, l'inverse est un downgrade.
-export interface AndroidVersion {
+interface AndroidVersion {
   name: string;
   code: number;
 }
@@ -16,7 +16,7 @@ export interface AndroidVersion {
 export const FALLBACK_VERSION: AndroidVersion = { name: "0.1.0", code: 1 };
 
 /** Plafond Android / Play : un `versionCode` au-delà n'est pas publiable. */
-export const MAX_VERSION_CODE = 2_100_000_000;
+const MAX_VERSION_CODE = 2_100_000_000;
 
 const SCALE = 1_000;
 const MAX_COMPONENT = SCALE - 1;

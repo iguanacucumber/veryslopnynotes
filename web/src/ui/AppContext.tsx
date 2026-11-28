@@ -352,7 +352,7 @@ export function useApp(): AppContextValue {
   return ctx;
 }
 
-export interface ResourceState {
+interface ResourceState {
   payload: string | null;
   fetchedAt: number;
   stale: boolean;

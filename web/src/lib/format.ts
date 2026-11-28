@@ -78,7 +78,7 @@ export function frDateShort(value: string | null | undefined): string {
   return `${d.getDate()} ${FR_MONTHS_SHORT[d.getMonth()] ?? ""}`;
 }
 
-export function frTime(value: string | null | undefined): string {
+function frTime(value: string | null | undefined): string {
   const d = parseDate(value);
   if (!d) return "";
   return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });

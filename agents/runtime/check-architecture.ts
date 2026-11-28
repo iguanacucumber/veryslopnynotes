@@ -83,7 +83,7 @@ function repertoiresManquants(root: string, sousDossiers: string[]): string[] {
 
 /** Arêtes inter-modules AUTORISÉES par la frontière (ADR-003) : la vérité est
  *  dans Gradle, pas dans une liste de types. `core` et `pronote` restent purs. */
-export const MODULE_EDGES: Readonly<Record<string, readonly string[]>> = {
+const MODULE_EDGES: Readonly<Record<string, readonly string[]>> = {
   core: [],
   pronote: [],
   data: ["core", "pronote"],
@@ -91,7 +91,7 @@ export const MODULE_EDGES: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** Modules référencés par `project(":x")` (commentaires retirés). */
-export function gradleProjectDeps(source: string): string[] {
+function gradleProjectDeps(source: string): string[] {
   return [...codeOnly(source).matchAll(/project\(\s*["']:([\w.-]+)["']\s*\)/g)].map((m) => m[1]!);
 }
 

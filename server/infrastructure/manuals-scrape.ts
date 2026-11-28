@@ -61,7 +61,7 @@ export const CHROMIUM_LAUNCH_OPTIONS = {
   chromiumSandbox: true,
 } as const;
 
-export interface ManualsConfig {
+interface ManualsConfig {
   readonly platform: string;
 }
 
@@ -112,13 +112,13 @@ export interface ScrapeOptions {
 }
 
 /** Page lue par le moteur commun : titre + texte déjà borné. */
-export interface ScrapedPage {
+interface ScrapedPage {
   readonly title: string;
   readonly text: string;
 }
 
 /** Répertoire des jars, côté serveur (gitignoré). */
-export const AUTH_DIR = "playwright/.auth";
+const AUTH_DIR = "playwright/.auth";
 export const DEFAULT_AUTH_FILE = join(AUTH_DIR, "manuals.json");
 const DEFAULT_TIMEOUT_MS = 30_000;
 
@@ -219,7 +219,7 @@ const MAX_REDIRECT_HOPS = 20;
  * un proxy illisible REFUSE le scrape plutôt que de partir en direct. `<-loopback>` retire le contournement implicite de la
  * boucle locale : même `127.0.0.1` passe par le proxy contrôlé.
  */
-export function chromiumEgressArgs(proxy: string | undefined): readonly string[] {
+function chromiumEgressArgs(proxy: string | undefined): readonly string[] {
   const value = proxy?.trim();
   if (!value) return [];
   let protocol: string;
@@ -247,7 +247,7 @@ export function chromiumEgressArgs(proxy: string | undefined): readonly string[]
  * Les sous-ressources restent hors de ces règles (hôte inconnu au lancement) :
  * la politique d'égression assure la fermeture réseau.
  */
-export async function chromiumResolverRules(
+async function chromiumResolverRules(
   hosts: readonly string[],
   resolve: HostResolver = systemResolver,
   signal?: AbortSignal,
@@ -355,7 +355,7 @@ export async function assertPublicRedirectChain(
 }
 
 /** Réglages du moteur commun : libellé + session + refus de contenu non textuel. */
-export interface ScrapePageConfig {
+interface ScrapePageConfig {
   /** Nom symbolique (jamais une URL) : plateforme ou « web ». */
   readonly label: string;
   /** Monter le jar du SERVEUR ? Manuel = oui ; page web = non. */
@@ -634,7 +634,7 @@ export async function scrapePage(
  * résolue (« Activités | … ») ne nomme pas la matière, et la fiche d'ouvrage
  * précis s'en sert pour refuser un manuel d'une autre discipline (fail-closed).
  */
-export async function manualBookSubject(html: string): Promise<string | null> {
+async function manualBookSubject(html: string): Promise<string | null> {
   const { ogTitle, title } = await extractHtml(html);
   return ogTitle || title || null;
 }

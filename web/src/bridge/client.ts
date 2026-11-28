@@ -132,7 +132,7 @@ function installCallbacks(): void {
   };
 }
 
-export function isNative(): boolean {
+function isNative(): boolean {
   return typeof window.VSN?.call === "function";
 }
 

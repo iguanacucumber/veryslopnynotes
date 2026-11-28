@@ -8,7 +8,7 @@
 //
 // Le carve-out est étroit : une clé complète, un token GitHub/Slack ou un vrai
 // storageState restent détectés DANS `.agents/`.
-export interface SecretPattern {
+interface SecretPattern {
   name: string;
   re: RegExp;
 }
@@ -77,7 +77,7 @@ export const VENDORED_PATTERNS: SecretPattern[] = [
 // Hôtes Pronote admis : la démo publique et le hub d'Index Éducation. Un
 // établissement (`<etab>.index-education.net`) est une donnée d'école réelle.
 // Assemblé : l'hôte de démo est interdit partout ailleurs (demo-school.test.ts).
-export const ALLOWED_PRONOTE_HOSTS = new Set([
+const ALLOWED_PRONOTE_HOSTS = new Set([
   ["demo.", "index-education", ".net"].join(""),
   ["hubeduconnect.", "index-education", ".net"].join(""),
 ]);
@@ -96,7 +96,7 @@ const ALLOWED_IPS = new Set([
   "93.184.216.34", // example.com, l'adresse publique de la doc
 ]);
 
-export function isAllowedIp(ip: string): boolean {
+function isAllowedIp(ip: string): boolean {
   if (ALLOWED_IPS.has(ip)) return true;
   const parts = ip.split(".").map(Number);
   if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
@@ -119,9 +119,9 @@ function isAllowedEmailDomain(domain: string): boolean {
 
 // Valeur manifestement factice : on ignore le MOT entier, pas un fragment
 // (un "xxx" au milieu d'une vraie clé base64 ne l'innocente pas).
-export const VALUE_PLACEHOLDER_RE = /^(your|example|dummy|mock|test|changeme|placeholder|xxx)/i;
+const VALUE_PLACEHOLDER_RE = /^(your|example|dummy|mock|test|changeme|placeholder|xxx)/i;
 
-export const VENDORED_DIRS = [".agents/"];
+const VENDORED_DIRS = [".agents/"];
 
 export function patternsFor(rel: string): SecretPattern[] {
   const inVendored = VENDORED_DIRS.some((d) => rel === d.slice(0, -1) || rel.startsWith(d));

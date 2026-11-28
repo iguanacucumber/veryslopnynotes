@@ -30,7 +30,6 @@
   --panel: color-mix(in srgb, var(--brand-light) 7%, var(--surface));
   --panel-tint: color-mix(in srgb, var(--brand-light) 20%, var(--surface));
   --paper: var(--surface);
-  --paper-deep: var(--surface-variant);
 
   --wallpaper-deep: #0E5E96;
   --wallpaper-mid: #2E9FD8;

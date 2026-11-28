@@ -30,7 +30,7 @@ export interface ResourceStatus {
 }
 
 /** Jamais le payload d'une autre requête. */
-export interface ResourceView {
+interface ResourceView {
   payload: string | null;
   fetchedAt: number;
   stale: boolean;

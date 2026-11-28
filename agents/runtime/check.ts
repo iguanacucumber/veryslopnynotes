@@ -45,7 +45,7 @@ export interface Plan {
   refused: string | null;
 }
 
-export function resolveTargets(env: Record<string, string | undefined> = process.env): Plan {
+function resolveTargets(env: Record<string, string | undefined> = process.env): Plan {
   const raw = (env["CHECK_TARGETS"] ?? "").split(" ").filter(Boolean);
   if (raw.length === 0) return { targets: DEFAULT_TARGETS, refused: null };
   if (env["CHECK_HARNESS"] === "1") return { targets: raw, refused: null };
@@ -64,7 +64,7 @@ interface Result {
  *  ferait passer une étape ROUGE pour verte. `MFLAGS` (compat BSD) part aussi.
  *  `MAKEFILES` lit des makefiles AVANT le nôtre : un `override` y gagne, donc
  *  il part avec `GNUMAKEFLAGS` (relu par un make lancé directement). */
-export function childEnv(env: Record<string, string | undefined> = process.env): Record<string, string> {
+function childEnv(env: Record<string, string | undefined> = process.env): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(env)) if (v !== undefined) out[k] = v;
   delete out["MAKEFLAGS"];
