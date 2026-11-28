@@ -10,7 +10,7 @@ import {
 import type { FreshnessCause } from "../../lib/freshness";
 import { frDateLong, relativeLongFr, subjectColor, tint } from "../../lib/format";
 import { subjectEmoji } from "../../lib/subjectVisual";
-import { EmptyState, ErrorBox, Loading, Page, SearchField, StaleBadge } from "../../ui/components";
+import { CacheNotice, EmptyState, ErrorBox, ErrorLine, Loading, Page, SearchField, StaleBadge } from "../../ui/components";
 import {
   algorithmChipLabel,
   algorithmHint,
@@ -64,20 +64,15 @@ export function GradesNoData({
   }
   if (payload === null) {
     return (
-      <ErrorBox message={error ?? "Notes indisponibles."}>
-        <button type="button" className="btn btn--small" onClick={onRefresh}>
-          Réessayer
-        </button>
-      </ErrorBox>
+      <ErrorBox message={error ?? "Notes indisponibles."} onRetry={onRefresh} />
     );
   }
   if (!isGradesPayloadReadable(payload)) {
     return (
-      <ErrorBox message="Cache de notes illisible : la donnée n’a pas pu être lue.">
-        <button type="button" className="btn btn--small" onClick={onRefresh}>
-          Réessayer
-        </button>
-      </ErrorBox>
+      <ErrorBox
+        message="Cache de notes illisible : la donnée n’a pas pu être lue."
+        onRetry={onRefresh}
+      />
     );
   }
   return (
@@ -470,6 +465,7 @@ export function GradesScreen({
   onAlgorithm,
   onPeriod,
   onRefresh,
+  onRefreshPeriods = onRefresh,
 }: {
   payload: string | null;
   loading: boolean;
@@ -485,6 +481,9 @@ export function GradesScreen({
   onAlgorithm: (algorithm: Algorithm) => void;
   onPeriod: (periodId: string | null) => void;
   onRefresh: () => void;
+  /** Recharge seulement la liste des périodes (échec latéral aux notes) ;
+   *  sans lui, le réessai des notes fait aussi la période. */
+  onRefreshPeriods?: () => void;
 }) {
   const [search, setSearch] = useState("");
   const data = useMemo(() => parseGradesPayload(payload, algorithm, periodId), [payload, algorithm, periodId]);
@@ -521,7 +520,9 @@ export function GradesScreen({
           ) : null}
         </div>
 
-        {periodsError ? <ErrorBox message={periodsError} /> : null}
+        {periodsError && !error ? (
+          <ErrorLine message={periodsError} onRetry={onRefreshPeriods} />
+        ) : null}
 
         {toolbar ? (
           <>
@@ -548,13 +549,9 @@ export function GradesScreen({
         ) : null}
       </div>
 
-      {periodsError ? <ErrorBox message={periodsError} /> : null}
+      {periodsError ? <ErrorLine message={periodsError} onRetry={onRefreshPeriods} /> : null}
 
-      {error ? (
-        <p className="grades-error-line" role="alert">
-          {error}
-        </p>
-      ) : null}
+      {error ? <CacheNotice message={error} /> : null}
 
       {toolbarNode}
 

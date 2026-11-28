@@ -3,7 +3,7 @@ import { useViewNavigate as useNavigate } from "../../ui/viewTransition";
 import { bridge } from "../../bridge/client";
 import { BridgeCallError } from "../../bridge/types";
 import { useApp } from "../../ui/AppContext";
-import { logoutSession, STORAGE_UNAVAILABLE_MESSAGE } from "../../lib/session";
+import { logoutSession, reportAuthLost, STORAGE_UNAVAILABLE_MESSAGE } from "../../lib/session";
 import {
   Avatar,
   Card,
@@ -30,12 +30,11 @@ import {
 } from "./model";
 
 function messageOf(error: unknown): string {
-  if (error instanceof BridgeCallError) {
-    if (error.code === "auth_required") {
-      window.dispatchEvent(new Event("vsn:auth"));
-      return "Session expirée : rescane le QR de l'établissement.";
-    }
-    if (error.code === "unavailable") return "Téléphone injoignable : réessaie dans un instant.";
+  if (reportAuthLost(error)) {
+    return "Session expirée : rescane le QR de l'établissement.";
+  }
+  if (error instanceof BridgeCallError && error.code === "unavailable") {
+    return "Téléphone injoignable : réessaie dans un instant.";
   }
   return error instanceof Error && error.message.trim() !== "" ? error.message : "Profil indisponible.";
 }
@@ -135,15 +134,7 @@ export default function ProfileScreen() {
       {!loaded ? <Loading label="Lecture du profil…" /> : null}
 
       {error && !profile ? (
-        <ErrorBox message={error}>
-          <button
-            type="button"
-            className="btn btn--small"
-            onClick={() => setAttempt((value) => value + 1)}
-          >
-            Réessayer
-          </button>
-        </ErrorBox>
+        <ErrorBox message={error} onRetry={() => setAttempt((value) => value + 1)} />
       ) : null}
 
       {error && profile ? (

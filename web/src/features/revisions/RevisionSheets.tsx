@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { bridge } from "../../bridge/client";
 import { useApp } from "../../ui/AppContext";
 import {
+  CacheNotice,
   Card,
   EmptyState,
   ErrorBox,
@@ -133,11 +134,7 @@ export function RevisionSheetsScreen() {
   if (error && sheets === null) {
     return (
       <Page>
-        <ErrorBox message={error}>
-          <button type="button" className="btn btn--small" onClick={() => void load()}>
-            Réessayer
-          </button>
-        </ErrorBox>
+        <ErrorBox message={error} onRetry={() => void load()} />
       </Page>
     );
   }
@@ -162,7 +159,7 @@ export function RevisionSheetsScreen() {
         Des fiches générées depuis tes devoirs, à relire ici ou à exporter en PDF.
       </p>
 
-      {error ? <ErrorBox message={error} /> : null}
+      {error ? <CacheNotice message={error} onRetry={() => void load()} busy={sheets === null} /> : null}
 
       {sheets !== null && list.length === 0 ? (
         <div className="revision-empty">
@@ -252,15 +249,7 @@ export function RevisionSheetsScreen() {
                     <div id={bodyId} role="region" aria-label={`Fiche ${sheet.title}`}>
                       {selected.loading ? <Loading label="Ouverture de la fiche…" /> : null}
                       {selected.error ? (
-                        <ErrorBox message={selected.error}>
-                          <button
-                            type="button"
-                            className="btn btn--small"
-                            onClick={() => void open(sheet.id)}
-                          >
-                            Réessayer
-                          </button>
-                        </ErrorBox>
+                        <ErrorBox message={selected.error} onRetry={() => void open(sheet.id)} />
                       ) : null}
                       {selected.sheet ? <SheetBody sheet={selected.sheet} /> : null}
                     </div>

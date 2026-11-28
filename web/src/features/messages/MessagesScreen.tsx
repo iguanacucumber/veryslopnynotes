@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { DISCUSSION_MAX_RECIPIENTS } from "../../../../shared/contracts/models";
 import {
   Avatar,
+  CacheNotice,
   Card,
   EmptyState,
   ErrorBox,
@@ -105,7 +106,7 @@ export function ConversationListScreen({
     <div className="stack">
       <div className="row row--wrap">
         <span className="grow t-body-m muted">{conversationCountLabel(discussions.length)}</span>
-        {stale ? (
+        {stale && discussions.length > 0 ? (
           <StaleBadge fetchedAt={fetchedAt} cause={cause} onRetry={onRefresh} />
         ) : null}
         <button type="button" className="btn btn--ghost btn--small" onClick={onNew}>
@@ -121,12 +122,10 @@ export function ConversationListScreen({
         label="Rechercher une discussion"
       />
 
-      {error ? (
-        <ErrorBox message={error}>
-          <button type="button" className="btn btn--small" onClick={onRefresh}>
-            Réessayer
-          </button>
-        </ErrorBox>
+      {error && discussions.length > 0 ? <CacheNotice message={error} /> : null}
+
+      {error && discussions.length === 0 && !loading ? (
+        <ErrorBox message={error} onRetry={onRefresh} />
       ) : null}
 
       {loading && discussions.length === 0 ? (
@@ -354,12 +353,11 @@ export function ThreadScreen({
           </p>
         ) : null}
 
-        {error ? (
-          <ErrorBox message={error}>
-            <button type="button" className="btn btn--small" onClick={onRefresh}>
-              Réessayer
-            </button>
-          </ErrorBox>
+        {error && messages.length === 0 && !loading ? (
+          <ErrorBox message={error} onRetry={onRefresh} />
+        ) : null}
+        {error && messages.length > 0 ? (
+          <CacheNotice message={error} onRetry={onRefresh} busy={loading} />
         ) : null}
       </div>
 
@@ -599,13 +597,7 @@ export function NewDiscussionScreen({ recipients, loading, error, sending, onRet
         label="Rechercher un destinataire"
       />
 
-      {error ? (
-        <ErrorBox message={error}>
-          <button type="button" className="btn btn--small" onClick={onRetry}>
-            Réessayer
-          </button>
-        </ErrorBox>
-      ) : null}
+      {error && !loading ? <ErrorBox message={error} onRetry={onRetry} /> : null}
 
       {loading ? (
         <Loading label="Chargement des destinataires…" />

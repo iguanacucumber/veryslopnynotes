@@ -136,11 +136,7 @@ export default function SettingsScreen() {
       {loading ? <Loading label="Lecture des réglages…" /> : null}
 
       {settingsError ? (
-        <ErrorBox message={settingsError}>
-          <button type="button" className="btn btn--small" onClick={() => setReload((n) => n + 1)}>
-            Réessayer
-          </button>
-        </ErrorBox>
+        <ErrorBox message={settingsError} onRetry={() => setReload((n) => n + 1)} />
       ) : null}
 
       <Section id="reglages-apparence" title="Apparence">

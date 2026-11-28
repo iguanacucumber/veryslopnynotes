@@ -2,7 +2,7 @@
 // statut lu au démarrage — sinon retour à /pairing à tort, ou accueil d'un
 // compte déconnecté.
 
-import type { SessionStatus } from "../bridge/types";
+import { BridgeCallError, type SessionStatus } from "../bridge/types";
 
 /** Le natif publie l'ÉTAT (`storage`), pas la phrase : la copie vit ici. Le
  *  repli mémoire reste la règle côté natif (jamais un secret en clair). */
@@ -38,6 +38,22 @@ export function mustPair(view: SessionView): boolean {
   if (view.expired) return true;
   const state = view.status.state;
   return state === "no_session" || state === "dead";
+}
+
+/** 401 du pont = session morte : un seul chemin vers la porte de session,
+ *  jamais un message d'erreur qui laisserait l'écran vivant. */
+export function isAuthLost(error: unknown): boolean {
+  return error instanceof BridgeCallError && error.code === "auth_required";
+}
+
+/** Publie `vsn:auth` (écouté par AppProvider) et dit si l'erreur était un 401. */
+export function reportAuthLost(
+  error: unknown,
+  dispatch: (event: Event) => void = (event) => window.dispatchEvent(event),
+): boolean {
+  if (!isAuthLost(error)) return false;
+  dispatch(new Event("vsn:auth"));
+  return true;
 }
 
 /** La fermeture n'a lieu qu'après un logout RÉUSSI : sinon l'app enverrait
