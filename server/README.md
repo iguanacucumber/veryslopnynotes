@@ -153,7 +153,7 @@ requête, ne sont pas épinglées : l'égression réseau ferme leur fenêtre TOC
 en refusant l'adresse connectée, pas le nom.
 
 Le service est borné (#422) : 2 scrapes simultanés (503 `busy`, avec
-`Retry-After`), 30 s AU TOTAL pour corps + DNS + scrape (504 `timeout`), HTML
+`Retry-After`), 30 s AU TOTAL pour file + corps + DNS + scrape (504 `timeout`), HTML
 sérialisé borné DANS le navigateur (1 Mo, jamais `outerHTML` entier) et lu avec
 un délai (10 s) ; un `content-length` au-delà de 4 Mo est refusé avant lecture
 (mesure compressée). Le texte est ensuite extrait en une passe bornée (Bun

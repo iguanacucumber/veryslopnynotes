@@ -85,7 +85,7 @@ describe("/v1/ready — disponibilité réelle, distincte de /v1/health", () => 
     expect(await head.text()).toBe("");
     const post = await app.handler(request("/v1/ready", { method: "POST" }));
     expect(post.status).toBe(405);
-    expect(post.headers.get("allow")).toBe("GET");
+    expect(post.headers.get("allow")).toBe("GET, HEAD, OPTIONS");
   });
 
   test("le jeton public ferme aussi /v1/ready (I8)", async () => {
@@ -108,6 +108,9 @@ describe("démarrage — /v1/ready utilise le jar préparé", () => {
 
     const res = await fetch(`${base}/v1/ready`);
     expect([200, 503]).toContain(res.status);
+    // Le handler réel (pas seulement le fake en mémoire) pose les en-têtes.
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("cache-control")).toBe("no-store");
     const body = (await res.json()) as {
       status: string;
       checks: { jar: boolean; browser: boolean; accepting: boolean };

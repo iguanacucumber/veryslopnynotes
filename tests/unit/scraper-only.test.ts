@@ -200,12 +200,12 @@ describe("scraper-only (#209)", () => {
     const app = createApp({ scrape: fakeScrape().scrape });
     const get = await app.handler(new Request("http://127.0.0.1/v1/manuals/scrape"));
     expect(get.status).toBe(405);
-    expect(get.headers.get("allow")).toBe("POST");
+    expect(get.headers.get("allow")).toBe("POST, OPTIONS");
     const put = await app.handler(
       new Request("http://127.0.0.1/v1/health", { method: "PUT" }),
     );
     expect(put.status).toBe(405);
-    expect(put.headers.get("allow")).toBe("GET");
+    expect(put.headers.get("allow")).toBe("GET, HEAD, OPTIONS");
   });
 
   test("scrape : page -> ManualDoc, aucun credential transmis au scraper, rien dans un log", async () => {

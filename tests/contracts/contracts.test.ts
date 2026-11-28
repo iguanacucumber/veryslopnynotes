@@ -95,6 +95,45 @@ describe("contracts", () => {
     );
   });
 
+  // Toute réponse est une donnée d'API : les en-têtes déclarés doivent être
+  // EXACTEMENT ceux que le serveur pose (une valeur qui diverge trompe le
+  // client et le proxy qui s'y fie).
+  test("openapi : en-têtes de sécurité communs alignés sur le serveur", async () => {
+    const raw = readFileSync(OPENAPI, "utf8");
+    expect(raw).toContain("x-response-headers:");
+    const { SECURITY_HEADERS } = await import("../../server/infrastructure/http-request");
+    const lowered = raw.toLowerCase();
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      expect(lowered).toContain(`${name}:`);
+      expect(raw).toContain(value);
+    }
+  });
+
+  // Le contrat listait les succès et quelques refus métier, pas les refus du
+  // transport (jeton, corps, content-type, quota) réellement renvoyés.
+  test("openapi : les refus du transport sont déclarés", () => {
+    const raw = readFileSync(OPENAPI, "utf8");
+    const healthAt = raw.indexOf("/v1/health:");
+    const readyAt = raw.indexOf("/v1/ready:");
+    const scrapeAt = raw.indexOf("/v1/manuals/scrape:");
+    const webAt = raw.indexOf("/v1/web/scrape:");
+    const componentsAt = raw.indexOf("components:");
+    expect(healthAt).toBeGreaterThan(-1);
+    expect(readyAt).toBeGreaterThan(healthAt);
+    expect(scrapeAt).toBeGreaterThan(readyAt);
+    expect(webAt).toBeGreaterThan(scrapeAt);
+    expect(componentsAt).toBeGreaterThan(webAt);
+    for (const route of [raw.slice(healthAt, readyAt), raw.slice(readyAt, scrapeAt)]) {
+      expect(route).toContain("'401':");
+    }
+    for (const status of ["'401':", "'413':", "'415':", "'429':"]) {
+      expect(raw.slice(scrapeAt, webAt)).toContain(status);
+    }
+    for (const status of ["'401':", "'429':"]) {
+      expect(raw.slice(webAt, componentsAt)).toContain(status);
+    }
+  });
+
   test("sonde : valide OK, invalides rejetés", () => {
     expect(isHealthResponse({ status: "ok", version: CONTRACTS_VERSION })).toBe(true);
     expect(isHealthResponse({ status: "ko", version: CONTRACTS_VERSION })).toBe(false);

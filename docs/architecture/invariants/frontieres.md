@@ -35,12 +35,13 @@
   refusés ; 20 redirections, URL finale re-vérifiée. Document épinglé ;
   sous-ressources via égression réseau. JSON `application/json`
   ≤16 Kio streamé (`413`), téléchargements coupés. HTML borné (1 Mo), 2
-  scrapes, 30 s, 504. Non-root, TLS obligatoire, `HOST` non forcé,
-  `/v1/ready`, drain SIGTERM.
+  scrapes, 30 s, 504. Non-root, TLS obligatoire, `/v1/ready`, drain,
+  en-têtes sûrs.
 - Test : `tests/unit/scraper-ssrf.test.ts`, `tests/unit/scraper-only.test.ts`,
   `tests/unit/scraper-jar.test.ts`, `tests/unit/scraper-limits.test.ts`,
   `tests/unit/scraper-concurrency.test.ts`,
   `tests/unit/server-rate-limit.test.ts`,
+  `tests/unit/server-http-hardening.test.ts`,
   `tests/unit/server-operability.test.ts`,
   `tests/unit/server-image-playwright.test.ts`,
   `tests/contracts/contracts.test.ts`,
