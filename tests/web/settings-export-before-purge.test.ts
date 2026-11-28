@@ -5,6 +5,12 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DELETE_ALL_ARTIFACTS } from "../../web/src/features/settings/deleteAll";
+import {
+  EXPORT_IDLE,
+  exportFailed,
+  exportStarted,
+  exportSucceeded,
+} from "../../web/src/features/settings/exportFlow";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const WEB = join(ROOT, "web", "src");
@@ -54,6 +60,26 @@ describe("export avant purge (#858)", () => {
     expect(prompt).toContain("onClick={() => void state.exportNow()}");
     expect(prompt).toContain('role="alert"');
     expect(prompt).toContain("Export prêt");
+    // Le hook consomme les transitions pures : démarrer efface le succès
+    // précédent, échouer ne le restaure pas.
+    expect(prompt).toContain("setFlow(exportStarted())");
+    expect(prompt).toContain("exportFailed(");
+  });
+
+  test("un nouvel essai raté ne laisse pas « Export prêt » d'un succès précédent", () => {
+    const ready = exportSucceeded();
+    expect(ready).toEqual({ exporting: false, done: true, error: "" });
+
+    const running = exportStarted();
+    expect(running).toEqual({ exporting: true, done: false, error: "" });
+
+    const failed = exportFailed("Export indisponible : réessaie dans un instant.");
+    expect(failed).toEqual({
+      exporting: false,
+      done: false,
+      error: "Export indisponible : réessaie dans un instant.",
+    });
+    expect(EXPORT_IDLE).toEqual({ exporting: false, done: false, error: "" });
   });
 
   test("la purge attend la fin de l'export et les échecs restent visibles", () => {

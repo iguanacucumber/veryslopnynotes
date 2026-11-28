@@ -10,6 +10,7 @@ import fr.veryslopnynotes.core.TeacherThread
 import fr.veryslopnynotes.core.isRevisionSheetValid
 import fr.veryslopnynotes.pronote.JVal
 import fr.veryslopnynotes.pronote.Json
+import java.text.Normalizer
 
 /**
  * Export local et portable de la donnée de l'utilisateur : notes (carnet),
@@ -17,9 +18,10 @@ import fr.veryslopnynotes.pronote.Json
  * préférences matière et état de lecture.
  *
  * Ce qui n'entre JAMAIS ici : jeton de session, clé du fournisseur, adresse du
- * serveur, identifiants. Aucun champ n'est recopié d'un store chiffré ; les
- * payloads de notes passent par une liste de clés interdites avant d'être
- * publiés. Le manifeste NOMME ces exclusions pour que le format le dise.
+ * serveur, identifiants, consentement IA, pièces jointes ni photos. Aucun
+ * champ n'est recopié d'un store chiffré ; les payloads du relevé passent par
+ * une liste de clés interdites avant d'être publiés. Le manifeste NOMME ces
+ * exclusions pour que le format le dise.
  *
  * Fichier PUR (`pronote.Json` seul, pas d'`android.*` ni d'`org.json`) : le
  * harnais de parité l'EXÉCUTE et rejoue l'aller-retour build -> parse.
@@ -45,33 +47,69 @@ object DataExport {
         "serverUrl",
         "manualSourceUrl",
         "credentials",
+        "aiConsent",
+        "ageAttestation",
+        "attachments",
+        "photos",
     )
 
     /**
-     * Clés qu'aucune donnée recopiée (payload de notes) ne peut porter. Une
+     * Clés qu'aucune donnée recopiée (payload du relevé) ne peut porter. Une
      * ligne qui en contient est écartée : le fichier exporté circule hors de
      * l'appareil, une fuite y serait définitive.
+     *
+     * Formes NORMALISÉES (NFKC, minuscules, lettres/chiffres seuls) : un
+     * payload Pronote peut écrire `sessionToken`, `access-token` ou
+     * `API_KEY` ; comparer la clé brute laissait passer les trois.
      */
     internal val FORBIDDEN_KEYS = setOf(
         "token",
-        "access_token",
-        "refresh_token",
+        "accesstoken",
+        "refreshtoken",
+        "session",
+        "sessionid",
+        "sessionkey",
+        "sessiontoken",
+        "idtoken",
         "jeton",
         "password",
         "passwd",
         "motdepasse",
         "apikey",
-        "api_key",
+        "accesskey",
+        "clientkey",
+        "key",
+        "jwt",
+        "sessid",
+        "sessioncookie",
+        "privatekey",
+        "secretkey",
         "authorization",
         "cookie",
         "cookies",
         "credentials",
+        "credential",
         "serverurl",
-        "server_url",
         "baseurl",
-        "base_url",
+        "manualsourceurl",
         "llmkey",
-        "llm_key",
+        "username",
+        "login",
+        "identifiant",
+        "bearer",
+    )
+
+    /** Suffixes reconnus même précédés d'un préfixe (`clientSecret`, `x-api-key`). */
+    internal val FORBIDDEN_SUFFIXES = listOf(
+        "token",
+        "secret",
+        "password",
+        "passwd",
+        "apikey",
+        "authorization",
+        "cookie",
+        "credential",
+        "bearer",
     )
 }
 
@@ -261,10 +299,24 @@ fun parseDataExport(raw: String): ExportDocument? = try {
 
 private fun containsForbiddenKey(value: JVal): Boolean = when (value) {
     is JVal.Obj -> value.fields.entries.any { (key, child) ->
-        key.trim().lowercase() in DataExport.FORBIDDEN_KEYS || containsForbiddenKey(child)
+        isForbiddenKey(key) || containsForbiddenKey(child)
     }
     is JVal.Arr -> value.items.any { containsForbiddenKey(it) }
     else -> false
+}
+
+/**
+ * Normalise avant comparaison : NFKC (une clé en pleine largeur redevient
+ * ASCII), minuscules, puis lettres et chiffres seuls. `session_token`,
+ * `sessionToken` et `Session-Token` désignent la même famille.
+ */
+private fun isForbiddenKey(key: String): Boolean {
+    val normalized = Normalizer.normalize(key.trim(), Normalizer.Form.NFKC)
+        .lowercase()
+        .filter { it.isLetterOrDigit() }
+    if (normalized.isEmpty()) return false
+    return normalized in DataExport.FORBIDDEN_KEYS ||
+        DataExport.FORBIDDEN_SUFFIXES.any { normalized.endsWith(it) }
 }
 
 private fun sanitizeManual(manual: ManualSnapshot): ManualSnapshot {

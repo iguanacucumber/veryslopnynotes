@@ -1,6 +1,8 @@
 package fr.veryslopnynotes.data
 
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption
 
 /**
  * Les pièces jointes téléchargées ne doivent ni se CHEVAUCHER ni s'ACCUMULER.
@@ -15,8 +17,12 @@ import java.io.File
  * L'écriture passe par la garde d'époque : une pièce téléchargée pendant une
  * déconnexion n'est pas écrite.
  *
- * Fichier PUR (`java.io` seul) : le harnais de parité le rejoue
- * (`tests/unit/downloaded-files.test.ts`).
+ * Un LIEN SYMBOLIQUE n'est jamais suivi : ni pour lire une pièce, ni pour
+ * écrire, ni pour purger. Sinon un lien placé dans le cache ferait lire ou
+ * effacer un fichier HORS du dossier du compte.
+ *
+ * Fichier PUR (`java.io`/`java.nio.file` seulement) : le harnais de parité le
+ * rejoue (`tests/unit/downloaded-files.test.ts`).
  */
 object DownloadedFiles {
     const val ATTACHMENTS = "attachments"
@@ -36,6 +42,9 @@ object DownloadedFiles {
     private const val LABEL_MAX = 32
 
     private const val EXT_MAX = 10
+
+    /** Un nom de dossier du cache est un SEGMENT, jamais un chemin. */
+    private const val DIR_MAX = 32
 
     /**
      * Nom de fichier d'une pièce : l'IDENTIFIANT d'abord, puis le libellé
@@ -72,13 +81,16 @@ object DownloadedFiles {
      * donc `null` (jamais deviné).
      */
     fun cachedFor(root: File, homeworkId: String, attachmentId: String, label: String): File? {
+        if (!isRealDirectory(root)) return null
         val dir = dirFor(root, homeworkId)
-        if (!dir.isDirectory) return null
+        if (!isRealDirectory(dir)) return null
         val exact = File(dir, fileName(attachmentId, label))
-        if (exact.isFile && exact.length() in 1..MAX_BYTES.toLong()) return exact
+        if (!isLink(exact) && exact.isFile && exact.length() in 1..MAX_BYTES.toLong()) return exact
         val id = clean(attachmentId, ID_MAX).ifEmpty { "piece" }
         val prefix = "$id~"
-        val matches = dir.listFiles()?.filter { it.isFile && it.name.startsWith(prefix) }.orEmpty()
+        val matches = dir.listFiles()
+            ?.filter { !isLink(it) && it.isFile && it.name.startsWith(prefix) }
+            .orEmpty()
         val found = matches.singleOrNull() ?: return null
         return found.takeIf { it.length() in 1..MAX_BYTES.toLong() }
     }
@@ -99,8 +111,7 @@ object DownloadedFiles {
     ): File? {
         require(bytes.isNotEmpty() && bytes.size <= MAX_BYTES) { "pièce jointe hors borne" }
         val dir = dirFor(root, homeworkId)
-        val file = File(dir, fileName(attachmentId, label))
-        require(file.canonicalPath.startsWith(dir.canonicalPath + File.separator)) { "nom de pièce jointe refusé" }
+        val file = targetFile(root, dir, attachmentId, label)
         return SessionEpoch.writeIfCurrent(epoch) {
             // Purge DANS la garde : une écriture d'un compte périmé ne doit pas
             // supprimer les fichiers du compte courant en étant ensuite jetée.
@@ -130,8 +141,7 @@ object DownloadedFiles {
         val size = source.length()
         require(size in 1..MAX_BYTES.toLong()) { "pièce jointe hors borne" }
         val dir = dirFor(root, homeworkId)
-        val file = File(dir, fileName(attachmentId, label))
-        require(file.canonicalPath.startsWith(dir.canonicalPath + File.separator)) { "nom de pièce jointe refusé" }
+        val file = targetFile(root, dir, attachmentId, label)
         return SessionEpoch.writeIfCurrent(epoch) {
             prune(root, MAX_CACHED_FILES - 1, MAX_CACHE_BYTES - size)
             dir.mkdirs()
@@ -165,16 +175,15 @@ object DownloadedFiles {
      * fichiers et [maxBytes] octets. Renvoie le nombre de fichiers partis.
      */
     fun prune(root: File, keep: Int, maxBytes: Long = MAX_CACHE_BYTES): Int {
-        val files = root.walkTopDown()
-            .filter { it.isFile }
-            .sortedWith(compareBy({ it.lastModified() }, { it.path }))
-            .toList()
+        // Un lien symbolique compte pour ZÉRO octet (le supprimer ne libère pas
+        // la cible) et n'est jamais parcouru : l'éviction reste dans le cache.
+        val files = cacheFiles(root)
+            .sortedWith(compareBy({ it.first.lastModified() }, { it.first.path }))
         var count = files.size
-        var total = files.sumOf { it.length() }
+        var total = files.sumOf { it.second }
         var deleted = 0
-        for (file in files) {
+        for ((file, size) in files) {
             if (count <= keep && total <= maxBytes) break
-            val size = file.length()
             if (file.delete()) {
                 deleted++
                 count--
@@ -194,16 +203,76 @@ object DownloadedFiles {
     fun purge(cacheRoot: File): Boolean =
         purge(cacheRoot, ATTACHMENTS) && purge(cacheRoot, EXPORTS)
 
-    /** Purge d'UN dossier téléchargé : l'inventaire de compte le suit store par store. */
+    /**
+     * Purge d'UN dossier téléchargé : l'inventaire de compte le suit store par
+     * store. [name] doit être un SEGMENT déjà sûr (`attachments`, `exports`) :
+     * `../`, un séparateur ou un nom qui serait réécrit sont REFUSÉS, jamais
+     * nettoyés en silence. Un lien symbolique est supprimé lui-même, sa cible
+     * n'est jamais parcourue.
+     */
     fun purge(cacheRoot: File, name: String): Boolean {
-        val dir = File(cacheRoot, name)
-        if (!dir.exists()) return true
+        val safe = clean(name, DIR_MAX)
+        if (safe.isEmpty() || safe != name) return false
+        val dir = File(cacheRoot, safe)
         return try {
-            dir.deleteRecursively() && !dir.exists()
+            deleteTree(dir) && !Files.exists(dir.toPath(), LinkOption.NOFOLLOW_LINKS)
         } catch (_: Exception) {
             false
         }
     }
+
+    /** Cible d'écriture : sous la racine, jamais par un lien symbolique. */
+    private fun targetFile(root: File, dir: File, attachmentId: String, label: String): File {
+        require(!isLink(root)) { "racine de pièce jointe refusée" }
+        val rootPath = root.canonicalFile
+        val dirPath = dir.canonicalFile
+        require(
+            !isLink(dir) &&
+                (dirPath == rootPath || dirPath.path.startsWith(rootPath.path + File.separator)),
+        ) { "dossier de pièce jointe refusé" }
+        val file = File(dir, fileName(attachmentId, label))
+        require(!isLink(file) && file.canonicalPath.startsWith(dirPath.path + File.separator)) {
+            "nom de pièce jointe refusé"
+        }
+        return file
+    }
+
+    /**
+     * Fichiers du cache et leur coût réel. Les liens symboliques sont comptés
+     * (pour être supprimés) mais jamais suivis.
+     */
+    private fun cacheFiles(root: File): List<Pair<File, Long>> {
+        if (!isRealDirectory(root)) return emptyList()
+        val out = ArrayList<Pair<File, Long>>()
+        fun visit(dir: File) {
+            val children = dir.listFiles() ?: return
+            for (child in children) {
+                when {
+                    isLink(child) -> out.add(child to 0L)
+                    child.isDirectory -> visit(child)
+                    child.isFile -> out.add(child to child.length())
+                }
+            }
+        }
+        visit(root)
+        return out
+    }
+
+    /** Efface un arbre SANS suivre les liens symboliques. */
+    private fun deleteTree(file: File): Boolean {
+        val path = file.toPath()
+        if (isLink(file)) return file.delete() || !Files.exists(path, LinkOption.NOFOLLOW_LINKS)
+        if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return true
+        if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+            val children = file.listFiles() ?: return false
+            for (child in children) if (!deleteTree(child)) return false
+        }
+        return file.delete() || !Files.exists(path, LinkOption.NOFOLLOW_LINKS)
+    }
+
+    private fun isLink(file: File): Boolean = Files.isSymbolicLink(file.toPath())
+
+    private fun isRealDirectory(file: File): Boolean = !isLink(file) && file.isDirectory
 
     /**
      * Assainit un fragment de nom : ni séparateur, ni `..`, ni caractère

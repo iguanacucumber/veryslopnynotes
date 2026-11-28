@@ -131,7 +131,17 @@ describe("export portable — format, manifeste, aller-retour (#857)", () => {
 
   test.skipIf(skip)("le manifeste NOMME ce qui est retenu hors du fichier", async () => {
     const summary = (await ask(FIXTURE)).summary;
-    for (const withheld of ["sessionToken", "llmKey", "serverUrl", "manualSourceUrl", "credentials"]) {
+    for (const withheld of [
+      "sessionToken",
+      "llmKey",
+      "serverUrl",
+      "manualSourceUrl",
+      "credentials",
+      "aiConsent",
+      "ageAttestation",
+      "attachments",
+      "photos",
+    ]) {
       expect(summary.withheld).toContain(withheld);
     }
   });
@@ -156,6 +166,33 @@ describe("export portable — format, manifeste, aller-retour (#857)", () => {
     expect(grades.skipped).toBe(3);
   });
 
+  test.skipIf(skip)("les variantes d'une clé de secret sont écartées, jamais recopiées", async () => {
+    const forbidden = "valeur-qui-ne-doit-pas-sortir";
+    const poisoned = JSON.stringify({
+      grades: [
+        { id: "safe", subject: "Mathématiques", value: 15 },
+        { id: "leak-session", subject: "NSI", value: 10, sessionToken: forbidden },
+        { id: "leak-hyphen", subject: "NSI", value: 11, "access-token": forbidden },
+        { id: "leak-case", subject: "NSI", value: 12, API_KEY: forbidden },
+        { id: "leak-nested", subject: "NSI", value: 13, nested: { "client-secret": forbidden } },
+        { id: "leak-wide", subject: "NSI", value: 14, "ＴＯＫＥＮ": forbidden },
+        { id: "leak-key", subject: "NSI", value: 15, key: forbidden },
+      ],
+    });
+    const out = await ask({ ...FIXTURE, grades: [poisoned] });
+    expect(out.ok).toBe(true);
+    expect(out.summary.gradeIds).toEqual(["safe"]);
+    expect(out.summary.sections.find((s: { name: string }) => s.name === "grades").skipped).toBe(6);
+    expect(out.json).not.toContain(forbidden);
+    // Le manifeste NOMME les familles retenues ; les lignes du relevé, elles,
+    // ne doivent porter aucune de ces clés.
+    const gradesJson = JSON.stringify((JSON.parse(out.json) as { grades: unknown[] }).grades);
+    for (const key of ["sessionToken", "access-token", "API_KEY", "client-secret", "ＴＯＫＥＮ"]) {
+      expect(gradesJson).not.toContain(key);
+    }
+    expect(gradesJson).not.toContain('"key"');
+  });
+
   test.skipIf(skip)("un import hors schéma est REFUSÉ, sans valeur inventée", async () => {
     const valid = (await ask(FIXTURE)).json as string;
     for (const broken of [
@@ -170,10 +207,13 @@ describe("export portable — format, manifeste, aller-retour (#857)", () => {
   });
 
   test.skipIf(skip)("un import qui porte une clé interdite est refusé", async () => {
-    const raw = JSON.parse((await ask(FIXTURE)).json) as { grades: Record<string, unknown>[] };
-    raw.grades[0]!.password = "valeur-interdite";
-    const out = await ask({ op: "parse", json: JSON.stringify(raw) });
-    expect(out.ok).toBe(false);
+    const source = (await ask(FIXTURE)).json as string;
+    for (const key of ["password", "sessionToken", "access-token", "API_KEY", "client-secret", "key"]) {
+      const raw = JSON.parse(source) as { grades: Record<string, unknown>[] };
+      raw.grades[0]![key] = "valeur-interdite";
+      const out = await ask({ op: "parse", json: JSON.stringify(raw) });
+      expect({ key, ok: out.ok }).toEqual({ key, ok: false });
+    }
   });
 });
 

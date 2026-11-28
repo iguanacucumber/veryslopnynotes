@@ -2,6 +2,13 @@ import { useState } from "react";
 import { bridge } from "../../bridge/client";
 import { loadNewsReadIds } from "../news/readState";
 import { actionMessage } from "./action";
+import {
+  EXPORT_IDLE,
+  exportFailed,
+  exportStarted,
+  exportSucceeded,
+  type ExportFlow,
+} from "./exportFlow";
 
 /**
  * Offre d'export placée AVANT une purge : notes, fiches de révision et fil du
@@ -10,34 +17,29 @@ import { actionMessage } from "./action";
  * fichier se prépare.
  */
 export function useExportBeforePurge() {
-  const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState("");
-  const [done, setDone] = useState(false);
+  const [flow, setFlow] = useState<ExportFlow>(EXPORT_IDLE);
 
   async function exportNow(): Promise<void> {
-    setError("");
-    setExporting(true);
+    // Un nouvel essai efface le succès précédent AVANT le réseau : si celui-ci
+    // échoue, l'écran ne peut pas afficher « Export prêt » en même temps.
+    setFlow(exportStarted());
     try {
       const response = await bridge.exportData([...loadNewsReadIds()]);
-      if (!response.ok) {
-        setError(response.message || "Export impossible : réessaie dans un instant.");
-        return;
-      }
-      setDone(true);
+      setFlow(
+        response.ok
+          ? exportSucceeded()
+          : exportFailed(response.message || "Export impossible : réessaie dans un instant."),
+      );
     } catch (caught) {
-      setError(actionMessage(caught, "Export impossible : réessaie dans un instant."));
-    } finally {
-      setExporting(false);
+      setFlow(exportFailed(actionMessage(caught, "Export impossible : réessaie dans un instant.")));
     }
   }
 
   function reset(): void {
-    setExporting(false);
-    setError("");
-    setDone(false);
+    setFlow(EXPORT_IDLE);
   }
 
-  return { exporting, error, done, exportNow, reset };
+  return { exporting: flow.exporting, error: flow.error, done: flow.done, exportNow, reset };
 }
 
 export type PurgeExportState = ReturnType<typeof useExportBeforePurge>;
