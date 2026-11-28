@@ -71,7 +71,9 @@
   --panel: var(--surface);
   --panel-tint: var(--surface-container);
   --paper: var(--surface);
-  --secondary: color-mix(in srgb, var(--ink) 62%, transparent);
+  /* 68 % et non 62 % : à 15 px sur une teinte de palette (Material,
+     Frutiger), 62 % tombe sous 4,5:1 ; 68 % tient sur toutes les surfaces. */
+  --secondary: color-mix(in srgb, var(--ink) 68%, transparent);
   --rule: var(--border);
   --rule-strong: color-mix(in srgb, var(--ink) 34%, transparent);
   --ink-soft: var(--secondary);

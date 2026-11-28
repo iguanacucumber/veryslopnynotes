@@ -194,6 +194,35 @@ describe("web palettes", () => {
     }
   });
 
+  // `--secondary` est du TEXTE de 13 à 16 px : le seuil est 4,5:1, pas 3:1,
+  // et il vaut aussi sur les surfaces teintées de chaque palette.
+  test("texte secondaire (68 % d'encre) ≥ 4.5:1 sur toutes les surfaces", () => {
+    const tokens = readFileSync(join(ROOT, "web/src/styles/tokens.css"), "utf8");
+    expect(tokens).toContain("--secondary: color-mix(in srgb, var(--ink) 68%, transparent)");
+    const surfaces = ["page", "surface", "surfaceVariant", "surfaceContainer"] as const;
+    for (const scheme of SCHEMES) {
+      for (const mode of ["light", "dark"] as const) {
+        const palette = scheme[mode];
+        for (const surface of surfaces) {
+          const ratio = contrast(mix(palette.ink, palette[surface], 0.68), palette[surface]);
+          expect({
+            scheme: scheme.id,
+            mode,
+            surface,
+            ok: ratio >= 4.5,
+            ratio: Number(ratio.toFixed(2)),
+          }).toEqual({
+            scheme: scheme.id,
+            mode,
+            surface,
+            ok: true,
+            ratio: Number(ratio.toFixed(2)),
+          });
+        }
+      }
+    }
+  });
+
   // La coche « Terminé » pose son encre sur la teinte de la matière : cette
   // teinte est éclaircie en sombre. L'encre doit donc être dérivée, pas blanche.
   test("l'encre de tâche reste ≥ 4.5:1 sur la teinte de matière", () => {

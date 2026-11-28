@@ -308,6 +308,17 @@ describe("écran Prof — rendu (#633)", () => {
     expect(html.indexOf("teacher-log")).toBeLessThan(html.indexOf("Le professeur a mis trop de temps."));
   });
 
+  test("le journal défilable est atteignable au clavier", () => {
+    const html = renderView({ messages: [teacher()] });
+    expect(html).toMatch(/class="teacher-log"[^>]*role="log"[^>]*tabindex="0"/);
+  });
+
+  test("les modes du professeur gardent une cible tactile de 48 px", () => {
+    const css = readFileSync(join(ROOT, "web/src/features/teacher/teacher.css"), "utf8");
+    const block = /\.teacher-mode span \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
+    expect(block).toContain("min-height: var(--tap)");
+  });
+
   test("un consentement manquant mène aux réglages, pas à un réessai stérile", () => {
     const html = renderView({
       error: { kind: "consent", message: "Consentement IA requis." },

@@ -277,6 +277,7 @@ export function TeacherView({
                 ref={logRef}
                 className="teacher-log"
                 role="log"
+                tabIndex={0}
                 aria-live="polite"
                 aria-relevant="additions text"
                 aria-label="Conversation avec le professeur"

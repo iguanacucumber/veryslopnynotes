@@ -116,6 +116,9 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  /* La case fait 18 px : le libellé cliquable doit porter la cible de 48 px. */
+  min-height: var(--tap);
+  padding-right: 8px;
   cursor: pointer;
 }
 
