@@ -110,7 +110,8 @@ scolaire : les fixtures sont des identifiants de test locaux.
 tag `v*`, `release.yml` l'appelle via `workflow_call`. Une clé ÉPHÉMÈRE est
 générée dans le job, hors workspace. Il vérifie
 `apksigner`, refuse un certificat debug, exige `mapping.txt` + `seeds.txt` R8,
-et publie APK + mapping 7 jours.
+et publie APK + mapping 7 j. Job `apk-size` : mesure cet APK contre
+`apk-size-baseline.json`.
 Sans clé (#919), `assembleRelease` échoue, `assembleDebug` reste vert.
 
 `agents/runtime/check-release-artifact.ts` vérifie ensuite l'APK lui-même :

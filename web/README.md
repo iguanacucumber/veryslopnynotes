@@ -24,7 +24,7 @@ Android (`android/app/src/main/assets/web/`), jamais chargé depuis un serveur.
 ## Développement
 
 ```sh
-bun run dev:web     # Chromium + pont factice (src/bridge/mock.ts)
+make dev            # Chromium + pont factice (src/bridge/mock.ts)
 bun run typecheck:web
 bun run build:web   # écrit dans android/app/src/main/assets/web/
 make web-smoke      # smoke + axe (WCAG A/AA) + captures de référence
@@ -37,17 +37,14 @@ production ne l'embarque pas, et un pont natif absent y est un échec bruyant
 
 ## Structure
 
-- `src/App.tsx` : routes (HashRouter), porte de session.
+- `src/App.tsx` : routes (HashRouter) chargées à la demande (`lazy` + `Suspense`), porte de session ; `src/routes/*.tsx` : un écran par route.
 - `src/smoke-routes.ts` : liste PURE des routes visitées par `make web-smoke` ; un test d'architecture la compare aux `<Route>` de `App.tsx` (#622).
-- `src/ui/AppShell.tsx` : barre du haut, onglets, titres/retours.
-- `src/ui/AppContext.tsx` : thème, palette, rafraîchissement global, notices, ressources.
-- `src/ui/components.tsx` : cartes, états vides, erreurs, avatar.
+- `src/ui/` : coquille (`AppShell.tsx`), contexte global (`AppContext.tsx`), composants communs (`components.tsx`), repli des routes (`RouteFallback.tsx`).
 - `src/styles/tokens.css` : jetons de la palette par défaut (repli si le JS échoue).
-- `src/lib/schemes.ts` : les 4 palettes (claire + sombre), posées en variables CSS sur `<html>`.
-- `src/styles/liquid-glass.css` : matière « Liquid Glass » (barres floutées, cartes translucides, fond ambiant animé), active seulement avec la palette `liquid-glass`.
-- `src/styles/frutiger-aero.css` : matière « Frutiger Aero » (surfaces vernies, papier peint ciel/aqua, bulles), active seulement avec la palette `frutiger-aero`.
-- `src/routes/*.tsx` : un écran par route.
-- `src/features/*` : logique/parsers par écran.
+- `src/styles/app.css` : feuille unique des styles, découpée dans `src/styles/app/` (l'ordre des imports fait la cascade).
+- `src/lib/schemes.ts` : les 5 palettes (claire + sombre), posées en variables CSS sur `<html>`.
+- `src/styles/liquid-glass.css`, `frutiger-aero.css`, `cyberpunk.css` : matières des palettes homonymes (verre, aero, néon), actives seulement par `data-scheme`.
+- `src/features/*` : logique/parsers par écran ; sous-écrans dans `src/features/tasks/components/` et `src/features/course-notes/components/`.
 
 ## Contrat du pont
 
@@ -69,5 +66,5 @@ schéma par écran.
   (`src/ui/viewTransition.ts`, repli en navigation simple si l'API manque), et
   animations CSS en `transform`/`opacité` uniquement (testé).
 - Couleurs : tout passe par les variables de `src/styles/tokens.css`, posées par
-  `src/lib/schemes.ts` (4 palettes × clair/sombre). Aucune couleur en dur dans
+  `src/lib/schemes.ts` (5 palettes × clair/sombre). Aucune couleur en dur dans
   un écran : une palette retirée retombe sur la palette par défaut.

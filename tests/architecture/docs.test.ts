@@ -7,6 +7,7 @@ import { Glob } from "bun";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DEFAULT_TARGETS } from "../../agents/runtime/check";
+import { SCHEMES } from "../../web/src/lib/schemes.data";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
@@ -465,6 +466,32 @@ describe("badge contracts du README (#1071)", () => {
     expect([url, alt]).not.toEqual([README, README]);
     expect(contractBadgeErrors(url, version!)).not.toEqual([]);
     expect(contractBadgeErrors(alt, version!)).not.toEqual([]);
+  });
+});
+
+describe("chiffres du README dérivés du code", () => {
+  const FRENCH_COUNTS = ["zéro", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
+
+  test("le nombre de palettes annoncé est celui de schemes.data.ts", () => {
+    const word = FRENCH_COUNTS[SCHEMES.length];
+    expect(word).toBeDefined();
+    const label = `${word![0]!.toUpperCase()}${word!.slice(1)} palettes`;
+    expect(README).toContain(label);
+    expect(README).not.toMatch(/Quatre palettes/);
+  });
+
+  test("Bun : README, CI et Docker partagent la version épinglée", () => {
+    const workflows = [...new Glob(".github/workflows/*.yml").scanSync(ROOT)];
+    const ciVersions = new Set(
+      workflows.flatMap((file) => [...read(file).matchAll(/bun-version:\s*"([^"]+)"/g)].map((m) => m[1]!)),
+    );
+    expect(ciVersions.size).toBe(1);
+    const version = [...ciVersions][0]!;
+    const docker = /FROM oven\/bun:([\d.]+)@/.exec(read("Dockerfile.server"))?.[1];
+    expect({ docker, ci: version }).toEqual({ docker: version, ci: version });
+    expect(README).toContain(`alt="Bun ${version}"`);
+    expect(README).toContain(`badge/bun-${version}-`);
+    expect(README).toContain(`**Bun ${version}**`);
   });
 });
 

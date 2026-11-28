@@ -24,7 +24,7 @@ Registre : [`INVARIANTS.md`](architecture/INVARIANTS.md).
 | `README.md` | produit, démarrage, limites | présenter le projet |
 | `AGENTS.md` | 5 lois, workflow, gate | avant de toucher au dépôt |
 | `docs/CONTEXT.md` | cette carte | chercher l'invariant d'une tâche |
-| `docs/architecture/INVARIANTS.md` | index des 20 invariants actifs | choisir une entrée |
+| `docs/architecture/INVARIANTS.md` | index des 21 invariants actifs | choisir une entrée |
 | `docs/architecture/invariants/OPERATING.md` | format, ajout, retrait | créer ou réviser un invariant |
 | `docs/architecture/BUILD.md` | les 9 étapes du gate | modifier `Makefile` ou CI |
 | `docs/adr/` | décisions et leurs raisons | contester une règle |
