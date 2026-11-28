@@ -26,9 +26,11 @@ on:
 permissions:
   contents: read
 
+# Une PR obsolète est annulée ; un run de `main` ou de tag construit
+# l'artefact mesuré par `apk-size` et doit aller au bout.
 concurrency:
   group: release-artifact-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   release-apk:
@@ -59,7 +61,7 @@ jobs:
             ~/.gradle/wrapper/dists
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/9.9.2
-          key: gradle-release-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle.properties', 'android/build.gradle.kts', 'android/settings.gradle.kts', 'android/*/build.gradle.kts') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle.properties', 'android/build.gradle.kts', 'android/settings.gradle.kts', 'android/*/build.gradle.kts') }}
 
       # Même disposition que les jobs émulateur : le SDK de l'image n'a pas
       # forcément la plateforme 37 du module app.
@@ -74,6 +76,15 @@ jobs:
           yes | "$sdkmanager" --licenses >/dev/null 2>&1 || true
           "$sdkmanager" --install "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
           echo "$sdk/platform-tools" >> "$GITHUB_PATH"
+
+      # Cache d'installation Bun : le dossier global est adressé par contenu,
+      # la clé suit le lockfile. Une panne de cache ralentit, elle ne rougit pas.
+      - name: Cache Bun
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
       - name: Dépendances
         run: |

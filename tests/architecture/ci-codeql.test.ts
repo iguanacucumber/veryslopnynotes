@@ -71,7 +71,13 @@ describe("CI : CodeQL (#899)", () => {
   test("ne rejoue ni n'affaiblit le gate", () => {
     expect(BODY).not.toContain("make check");
     expect(WORKFLOW).not.toMatch(/^ {2}check:$/m);
-    expect(WORKFLOW).not.toContain("continue-on-error");
+    // Un cache est une optimisation : seul SON échec est toléré. Une étape
+    // d'analyse qui avalerait son code de sortie resterait un faux vert.
+    const indulgentes = BODY.split(/\n\s*- name:/).filter((etape) =>
+      etape.includes("continue-on-error"),
+    );
+    expect(indulgentes).toHaveLength(1);
+    expect(indulgentes[0]).toContain("uses: actions/cache@");
     expect(CI).toMatch(/^name: gate$/m);
     expect(CI).toContain("make check");
   });

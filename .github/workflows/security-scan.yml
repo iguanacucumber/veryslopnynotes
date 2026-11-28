@@ -35,9 +35,11 @@ on:
 permissions:
   contents: read
 
+# Annulation réservée aux PR : un run de `main` vérifie un commit fusionné
+# (ADR-011) et ne doit pas être remplacé par le suivant.
 concurrency:
   group: security-scan-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   dependency-review:

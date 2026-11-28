@@ -21,9 +21,11 @@ permissions:
   contents: read
   actions: read
 
+# Annulation réservée aux PR : une mesure terminée sur un commit (workflow_run)
+# ne doit pas être remplacée par celle d'un autre run du même commit.
 concurrency:
   group: apk-size-${{ github.event.workflow_run.head_sha || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   mesure:
