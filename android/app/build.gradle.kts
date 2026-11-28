@@ -117,6 +117,15 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    androidResources {
+        // L'app et toute son UI sont en français : les traductions des
+        // dépendances (zxing, AndroidX) ne s'affichent jamais et gonflent
+        // resources.arsc. La locale par défaut reste embarquée.
+        localeFilters.add("fr")
+        // OkHttp ne charge cette liste que pour Cookie et
+        // HttpUrl.topPrivateDomain ; le client n'en active aucun.
+        ignoreAssetsPatterns.add("!PublicSuffixDatabase.list")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
