@@ -172,7 +172,9 @@ Scraper facultatif : [`server/README.md`](server/README.md).
 
 ## Limites
 
-- **Android 8.0+** (API 26), cible API 37 ; **WebView Chromium 100+**.
+- **Android 8.0+** (API 26), cible API 37 ; **WebView Chromium 111+**
+  (`color-mix()` porte les palettes ; seuil vérifié par
+  `tests/architecture/webview-compat.test.ts`).
 - **QR + PIN uniquement**, compte élève, un seul à la fois ; pas de comptes parent.
 - Pas de rappels ni de notifications. Synchro silencieuse périodique (6 h,
   WorkManager), selon les contraintes système.

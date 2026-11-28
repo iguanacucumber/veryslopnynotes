@@ -62,16 +62,16 @@ function body(source: string, signature: string): string {
 describe("WebView minimale (#907)", () => {
   test.skipIf(skip)("la majeure est lue dans les noms de version réels", async () => {
     expect(await decide("120.0.6099.230")).toMatchObject({ major: 120, supported: true });
-    expect(await decide("100.0.4896.127")).toMatchObject({ major: 100, supported: true });
-    expect(await decide("M100")).toMatchObject({ major: 100, supported: true });
-    expect(await decide("99.0.4844.88")).toMatchObject({ major: 99, supported: false });
+    expect(await decide("111.0.5563.116")).toMatchObject({ major: 111, supported: true });
+    expect(await decide("M111")).toMatchObject({ major: 111, supported: true });
+    expect(await decide("110.0.5481.154")).toMatchObject({ major: 110, supported: false });
     expect(await decide("4.4.3")).toMatchObject({ major: 4, supported: false });
   });
 
-  test.skipIf(skip)("le seuil est inclusif : 100 passe, 99 est refusée", async () => {
-    expect((await decide("100")).supported).toBe(true);
-    expect((await decide("101")).supported).toBe(true);
-    expect((await decide("99")).supported).toBe(false);
+  test.skipIf(skip)("le seuil est inclusif : 111 passe, 110 est refusée", async () => {
+    expect((await decide("111")).supported).toBe(true);
+    expect((await decide("112")).supported).toBe(true);
+    expect((await decide("110")).supported).toBe(false);
   });
 
   test.skipIf(skip)("une version absente ou illisible est un refus explicite, pas un crash", async () => {
@@ -89,7 +89,7 @@ describe("WebView minimale (#907)", () => {
   test.skipIf(skip)("le message nomme le minimum, la version détectée et l'action", async () => {
     const res = await decide("96.0.4664.104");
     expect(res.supported).toBe(false);
-    expect(res.message).toContain("Chromium 100");
+    expect(res.message).toContain("Chromium 111");
     expect(res.message).toContain("Chromium 96");
     expect(res.message).toContain("Play Store");
     expect(res.message).toContain("relance");
@@ -101,15 +101,15 @@ describe("WebView minimale (#907)", () => {
     const minSdk = /minSdk\s*=\s*(\d+)/.exec(BUILD)?.[1];
     expect(minSdk).toBeDefined();
     expect(m.minAndroid).toBe(Number(minSdk));
-    expect(m.minWebView).toBe(100);
+    expect(m.minWebView).toBe(111);
     expect(m.statement).toContain("Android 8.0 (API 26)");
-    expect(m.statement).toContain("Chromium 100");
+    expect(m.statement).toContain("Chromium 111");
   });
 
   test("la décision est PURE et compilée par la parité", () => {
     expect(SUPPORT).not.toMatch(/^import\s+android\./m);
     expect(SUPPORT).toContain("const val MIN_ANDROID_API = 26");
-    expect(SUPPORT).toContain("const val MIN_WEBVIEW_MAJOR = 100");
+    expect(SUPPORT).toContain("const val MIN_WEBVIEW_MAJOR = 111");
     expect(read(join(ROOT, "tests/unit/fixtures/parity-sources.ts"))).toContain('"WebViewSupport.kt"');
   });
 
@@ -139,12 +139,12 @@ describe("WebView minimale (#907)", () => {
   });
 
   test("la politique est dans le README et dans l'aide de l'app", () => {
-    expect(README).toMatch(/Chromium\s+100/);
+    expect(README).toMatch(/Chromium\s+111/);
     expect(README).toContain("Android 8.0");
     expect(HELP).toContain('id="aide-compatibilite"');
     expect(HELP).toContain("Configuration minimale");
-    expect(HELP).toMatch(/Chromium 100/);
+    expect(HELP).toMatch(/Chromium 111/);
     expect(HELP).toContain("Android 8.0 (API 26)");
-    expect(SETTINGS).toContain("WebView 100+");
+    expect(SETTINGS).toContain("WebView 111+");
   });
 });

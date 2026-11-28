@@ -60,8 +60,19 @@ violerait ADR-003 et I8.
 - Les captures `make shot` passent par le deep link DEBUG
   (`veryslopnynotes://<route>`), traduit en `#/<route>`. La release n'expose
   aucun filtre `VIEW`/`BROWSABLE` et ne revendique aucun App Link (SEC-10).
-- Compatibilité WebView : Chromium 100+ (seuil natif, refus explicite), cible
-  ES2018, pas de `:has()`/`dvh` sans repli, tests sur API 26.
+- Compatibilité WebView : Chromium 111+ (seuil natif, refus explicite), cible
+  ES2018, APIs au-dessus du seuil avec repli ou progressives, tests sur API 26.
 - Budget : JS initial < 250 Ko gzip, pas de bibliothèque de composants.
 - La parité visuelle est vérifiée écran par écran ; les références de capture
   Compose ne sont plus la source de vérité.
+
+## Amendement — 2026-11-28 (#1248)
+
+Le seuil passe de Chromium 100 à **111** : `color-mix()` porte toutes les
+teintes des cinq palettes, et View Transitions est la transition de route
+native. Un repli statique de `color-mix()` changerait le rendu des palettes ;
+le seuil est donc relevé, pas approximé. Les APIs plus récentes
+(`field-sizing`, `scrollbar-*`, `prefers-reduced-transparency`) restent
+progressives : leur absence ne change pas la structure de l'écran.
+`tests/architecture/webview-compat.test.ts` verrouille le seuil, l'usage et
+les replis.

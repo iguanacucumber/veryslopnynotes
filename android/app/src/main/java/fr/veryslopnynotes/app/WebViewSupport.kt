@@ -6,7 +6,9 @@ package fr.veryslopnynotes.app
 // de version du paquet WebView installé.
 
 const val MIN_ANDROID_API = 26
-const val MIN_WEBVIEW_MAJOR = 100
+// Chromium 111 couvre color-mix() (toutes les teintes des palettes) et les
+// View Transitions ; les APIs plus récentes du bundle sont progressives.
+const val MIN_WEBVIEW_MAJOR = 111
 
 const val WEBVIEW_SUPPORT_STATEMENT =
     "VerySlopyNyNotes demande Android 8.0 (API 26) ou plus et une WebView " +

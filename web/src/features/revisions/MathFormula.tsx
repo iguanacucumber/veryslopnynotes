@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { mathToText, parseMath, type MathNode } from "./math";
 
 // MathML natif : React construit les éléments, aucun HTML du modèle n'entre
-// dans le DOM. Chromium 109+ (déjà exigé par `color-mix`) rend MathML Core.
+// dans le DOM. Chromium 109+ (sous le minimum WebView 111, `color-mix`) rend MathML Core.
 const html = (tag: string, props: Record<string, unknown> | null, ...children: ReactNode[]) =>
   createElement(tag, props, ...children);
 
