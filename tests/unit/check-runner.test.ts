@@ -211,6 +211,18 @@ describe("check.ts : pilote de `make check`", () => {
     expect(gate).toContain("MAKEFLAGS=");
   });
 
+  test("le gate ne rejoue pas web.test.ts et parallélise web-test et watch", async () => {
+    const makefile = await Bun.file(join(ROOT, "Makefile")).text();
+    // `web-test` possède web.test.ts (filtre de sortie bornée) : l'exclure
+    // d'`architecture` évite une seconde exécution des mêmes 13 tests.
+    expect(makefile).toContain(
+      "$(TEST_OUTPUT) web-test tests/web tests/architecture/web.test.ts --parallel",
+    );
+    expect(makefile).toContain("--path-ignore-patterns='**/web.test.ts'");
+    // 190 fichiers en série coûtent ~31 s au premier run, ~11 s en parallèle.
+    expect(makefile).toContain("bun test --watch --parallel $(if $(T),$(T),tests/unit tests/web)");
+  });
+
   // #523 : le gate ne se laisse pas neutraliser par l'environnement. Deux
   // niveaux, deux trous, deux tests :
   //   1. le harnais lance un `make` ENFANT par étape — `-i` y faisait passer
