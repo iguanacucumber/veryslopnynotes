@@ -10,10 +10,10 @@
 
 /* --- Grand texte ---------------------------------------------------------- */
 /* Le zoom natif suit le réglage Android (jusqu'à 200 %) ou le choix 150 %.
-   Les libellés prennent la place nécessaire au lieu d'être coupés ; le dock
-   garde une réserve assez haute pour deux lignes d'onglet. */
+   Le dock passe en icônes seules : les libellés restent ses noms accessibles,
+   et la réserve de hauteur redevient celle d'une capsule d'une ligne. */
 html[data-text-zoom="large"] {
-  --tabbar-h: 116px;
+  --tabbar-h: 84px;
 }
 
 html[data-text-zoom="large"] .topbar__title,
@@ -51,8 +51,23 @@ html[data-text-zoom="large"] .home-widget__more-label {
 }
 
 html[data-text-zoom="large"] .tab {
-  /* 13 px × 1,5 = 19,5 px : « Accueil » ne tient plus dans une colonne de 64 px. */
-  font-size: 12px;
+  /* À 200 %, un libellé de 24 px ne tient pas dans une colonne de 64 px et se
+     cassait lettre par lettre (« Accu / eil »), faisant grandir le dock jusqu'à
+     recouvrir le contenu. L'icône porte la navigation, le texte reste le nom
+     accessible de l'onglet. */
+  font-size: 13px;
+}
+
+html[data-text-zoom="large"] .tab span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 html[data-text-zoom="large"] .search-field input {

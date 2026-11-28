@@ -312,6 +312,7 @@
 .tab {
   position: relative;
   z-index: 1;
+  min-width: 0;
   border: 0;
   background: transparent;
   color: var(--secondary);

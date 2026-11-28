@@ -12,6 +12,9 @@
   font-size: 22px;
   line-height: 28px;
   font-weight: 700;
+  /* Nom de 15 caractères : à 200 %, il dépasse la largeur et poussait la
+     page entière de 32 px. */
+  overflow-wrap: anywhere;
 }
 
 .legal-lead__version {

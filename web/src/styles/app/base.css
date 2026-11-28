@@ -28,6 +28,12 @@ body {
   scrollbar-color: var(--rule-strong) transparent;
 }
 
+/* Un extrait hostile, une URL ou un jeton sans espace se replie : il ne doit
+   jamais élargir la page au-delà du viewport. */
+.t-body-m {
+  overflow-wrap: anywhere;
+}
+
 ::selection {
   background: var(--brand-solid);
   color: var(--on-brand);
