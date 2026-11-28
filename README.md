@@ -14,31 +14,70 @@
 </p>
 
 <p align="center">
-  <a href="#installer">Installer</a> ·
+  <a href="#aperçu">Aperçu</a> ·
+  <a href="#fonctionnalités">Fonctionnalités</a> ·
+  <a href="#démarrer">Démarrer</a> ·
+  <a href="#architecture">Architecture</a> ·
   <a href="#vie-privée">Vie privée</a> ·
-  <a href="#développer">Développer</a>
+  <a href="#limites">Limites</a>
 </p>
 
 <p align="center">
   <img src="docs/assets/ecrans.webp" alt="Trois écrans de l'app en thème sombre : accueil, emploi du temps et notes" width="1000">
 </p>
 
-Un client Android open source pour Pronote. L'app parle directement à
-l'établissement et chiffre la session sur l'appareil. Notes, devoirs, emploi du
-temps, vie scolaire, messages, cantine, révisions et aide aux devoirs restent
-lisibles hors ligne.
+Un client Android open source pour Pronote, local d'abord. L'app parle
+directement à l'établissement, chiffre la session sur l'appareil et rend notes,
+devoirs, emploi du temps, messages, vie scolaire, cantine et révisions
+consultables hors ligne. Pas de compte chez le projet, pas de publicité, pas de
+télémétrie.
 
-> **Pas encore de release.** Le projet est en développement
-> (`versionName` `0.1.0`). Aucun APK, tag ni lien de téléchargement n'existe
-> aujourd'hui. La page [Releases](https://github.com/iguanacucumber/veryslopnynotes/releases)
+> **Pas encore de release.** Le projet est en développement (`versionName`
+> `0.1.0`). Aucun APK public, tag ou lien de téléchargement n'existe aujourd'hui.
+> La page [Releases](https://github.com/iguanacucumber/veryslopnynotes/releases)
 > sera la seule source officielle.
 
-## Installer
+## Aperçu
 
-Quand une release signée sortira : télécharge l'APK depuis
-[Releases](https://github.com/iguanacucumber/veryslopnynotes/releases), vérifie
-le SHA-256 et le certificat, puis installe-le. N'installe qu'un APK **release
-signé** : un APK debug ne reçoit pas les mises à jour.
+<p align="center">
+  <img src="docs/assets/ecran-accueil.webp" alt="Accueil : cours du jour, moyenne et devoirs à venir" width="250">
+  <img src="docs/assets/ecran-cours.webp" alt="Emploi du temps : semaine, cours en cours et prochain cours" width="250">
+  <img src="docs/assets/ecran-notes.webp" alt="Notes : moyenne générale, graphique et dernières notes" width="250">
+</p>
+<p align="center">
+  <img src="docs/assets/ecran-devoirs.webp" alt="Devoirs : tâches de la semaine, pièces jointes et actions" width="250">
+  <img src="docs/assets/ecran-messages.webp" alt="Messagerie : discussions avec les professeurs" width="250">
+  <img src="docs/assets/ecran-revisions.webp" alt="Révisions : fiche générée, marqueur IA et export PDF" width="250">
+</p>
+
+## Fonctionnalités
+
+| Écran | Ce qu'on y trouve |
+|---|---|
+| **Accueil** | Cours du jour, moyenne générale, devoirs à venir |
+| **Emploi du temps** | Semaine par semaine, salles, professeurs, cours annulés ou déplacés |
+| **Notes** | Moyennes par période et par matière, graphique, détail des évaluations |
+| **Tâches** | Devoirs de la semaine, pièces jointes, aide aux devoirs facultative |
+| **Messagerie et vie scolaire** | Fils de discussion, absences, retards, sanctions, alertes |
+| **Révisions et cahier** | Fiches générées par l'assistant, export PDF, notes de cours et photos |
+| **Cantine et actualités** | Menus et publications de l'établissement |
+
+Tout ce qui a été lu reste consultable hors ligne : le cache s'affiche avant le
+réseau, avec son âge et un bouton pour réessayer. Quatre palettes, en clair et
+en sombre.
+
+## Démarrer
+
+### Utiliser l'app
+
+Aucune release signée n'est publiée : le seul chemin aujourd'hui est de
+construire l'APK toi-même (voir ci-dessous). La page
+[Releases](https://github.com/iguanacucumber/veryslopnynotes/releases) sera la
+seule source officielle dès qu'une version sortira.
+
+Quand une release sortira : télécharge l'APK, vérifie le SHA-256 et le
+certificat, puis installe-le. N'installe qu'un APK **release signé** : un APK
+debug ne reçoit pas les mises à jour.
 
 ```bash
 sha256sum veryslopnynotes-<version>.apk
@@ -65,13 +104,46 @@ et la clé.
 
 </details>
 
-## Compatibilité
+### Développer
 
-- **Android 8.0+** (API 26), cible API 37 ; **WebView Chromium 100+**.
-- **QR + PIN uniquement** ; compte élève uniquement, un à la fois.
-- Comptes parent hors périmètre ; pas de rappels ni de notifications ;
-  synchro silencieuse toutes les 6 h.
-- iOS, desktop et navigateur seul : non pris en charge.
+Prérequis : **Bun 1.4.4** ; **JDK 17–21** et **SDK Android 37** ; **`kotlinc`**
+et un `java` dans le `PATH` pour la parité TS ↔ Kotlin.
+
+```bash
+bun install
+bun run dev:web        # interface + pont factice, sans téléphone
+make check-fast        # boucle rapide : saute Kotlin et audit
+make check             # gate complet, autorité avant PR
+make buildDebugApk     # APK debug
+make updateApkToPhone  # installe l'APK debug sur le téléphone branché
+make buildRelApk       # APK release signé, clé hors dépôt
+```
+
+Le pont factice (`web/src/bridge/mock.ts`) imite les payloads réels : les écrans
+se développent sans session Pronote. Il n'est jamais embarqué dans le build de
+production. `make check-fast` ne remplace pas `make check`.
+
+Docs : [`AGENTS.md`](AGENTS.md) (workflow), [`docs/architecture/BUILD.md`](docs/architecture/BUILD.md)
+(étapes du gate), modules [`android/README.md`](android/README.md),
+[`web/README.md`](web/README.md), [`server/README.md`](server/README.md), et
+invariants [`I1–I36`](docs/architecture/INVARIANTS.md).
+
+## Architecture
+
+Tout tourne sur le téléphone. Le seul flux scolaire va du client
+`android/pronote/` à l'établissement ; l'assistant appelle OpenRouter
+directement, avec la clé de l'appareil. Le serveur du projet ne sert qu'au
+scraper facultatif.
+
+| Couche | Rôle |
+|---|---|
+| `android/pronote/` | Client Pronote direct, file de requêtes, aucune autre sortie scolaire |
+| `android/data/` | Session chiffrée, cache hors ligne, pièces jointes, purge par compte |
+| `android/core/` | Logique pure, allowlist du scraper, aucune I/O |
+| `android/app/` | Activity, WebView, pont natif |
+| `web/` | Interface React embarquée, sans réseau |
+| `server/` | Scraper facultatif (manuels, pages web publiques), hors du flux Pronote et IA |
+| `shared/contracts/` | Contrat OpenAPI des routes du scraper |
 
 ## Vie privée
 
@@ -83,40 +155,32 @@ légal avec un compte OpenRouter géré par un adulte.
   <img src="docs/assets/flux.svg" alt="Le téléphone parle directement à l'établissement ; aucun serveur du projet. OpenRouter n'est contacté qu'avec ton accord." width="1000">
 </p>
 
-- La clé OpenRouter est chiffrée sur l'appareil et envoyée directement à
-  OpenRouter, jamais à un serveur du projet.
-- Question, cours, extraits, pièces jointes et photos peuvent partir chez
-  OpenRouter selon l'aperçu de consentement. Les messages Pronote ne font pas
-  partie des sources IA.
-- Les données scolaires ne passent par un serveur du projet, ni par un relais.
-  Pas de compte chez le projet, pas de publicité, pas de télémétrie, pas de
-  rapport de crash automatique.
+- La session Pronote et la clé OpenRouter sont chiffrées sur l'appareil. La clé
+  part directement à OpenRouter, jamais à un serveur du projet.
+- L'aperçu de consentement liste ce qui peut être envoyé : question, cours,
+  extraits, pièces jointes, photos. Les messages Pronote n'en font pas partie.
+- Les données scolaires ne passent par un serveur du projet, ni par un relais. Pas de compte
+  chez le projet, pas de publicité, pas de télémétrie, pas de rapport de crash
+  automatique.
 - OpenRouter et ses fournisseurs peuvent conserver les demandes selon leurs
   politiques. Une réponse peut être fausse ; rien ne s'applique sans ton geste.
-- La déconnexion ou un changement de compte purge cache, fiches, préférences et
-  pièces jointes. « Supprimer toutes mes données » emporte aussi le
-  consentement IA, l'adresse du scraper et les exports.
+- Déconnexion ou changement de compte : purge du cache, des fiches, des
+  préférences et des pièces jointes. « Supprimer toutes mes données » emporte
+  aussi le consentement, l'adresse du scraper et les exports.
 
 Scraper facultatif : [`server/README.md`](server/README.md).
 
-## Développer
+## Limites
 
-Prérequis : **Bun 1.4.4** ; **JDK 17–21** et **SDK Android 37** ; **`kotlinc`**
-et un `java` dans le `PATH` pour la parité TS ↔ Kotlin.
-
-```bash
-bun install
-bun run dev:web       # interface + pont factice, sans téléphone
-make check            # gate complet
-make buildDebugApk    # APK debug
-make buildRelApk      # APK release signé
-```
-
-`make check` est le gate ; `make check-fast` ne le remplace pas. Docs :
-[`AGENTS.md`](AGENTS.md), [`docs/architecture/BUILD.md`](docs/architecture/BUILD.md),
-modules [`android/README.md`](android/README.md), [`web/README.md`](web/README.md),
-[`server/README.md`](server/README.md), invariants
-[`I1–I36`](docs/architecture/INVARIANTS.md).
+- **Android 8.0+** (API 26), cible API 37 ; **WebView Chromium 100+**.
+- **QR + PIN uniquement**, compte élève, un seul à la fois ; pas de comptes parent.
+- Pas de rappels ni de notifications. Synchro silencieuse périodique (6 h,
+  WorkManager), selon les contraintes système.
+- Pas d'iOS, de desktop ni de navigateur seul. Aucune release publique signée à
+  ce jour.
+- Pas de verrou propre : téléphone déverrouillé = données lisibles. Root ou OS
+  compromis hors périmètre ; les exports restent des fichiers lisibles.
+- Le scraper de manuels est facultatif et à héberger toi-même.
 
 ## Support et licence
 
@@ -125,7 +189,9 @@ uniquement : jamais de donnée scolaire, de QR/PIN, de session ni de clé dans u
 issue. Faille ou secret exposé :
 [advisory privé](https://github.com/iguanacucumber/veryslopnynotes/security/advisories/new).
 
-Code et contributions sous **GPL-3.0-only**. Voir [`LICENSE`](LICENSE),
+Contributions : une issue, une branche, `make check` avant la PR (voir
+[`AGENTS.md`](AGENTS.md)). Code et contributions sous **GPL-3.0-only**. Voir
+[`LICENSE`](LICENSE),
 [ADR-008](docs/adr/008-relicense-gpl.md) et
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
