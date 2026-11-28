@@ -304,6 +304,7 @@ function TasksWeek({ week, now }: { week: string; now: number }) {
       ) : (
         sections.map((section) => {
           const collapsed = section.id === "done" && !doneOpen;
+          const listId = `tasks-section-${section.id}`;
           return (
             <Section
               key={section.id}
@@ -318,6 +319,7 @@ function TasksWeek({ week, now }: { week: string; now: number }) {
                       type="button"
                       className="icon-btn"
                       aria-expanded={!collapsed}
+                      aria-controls={listId}
                       aria-label={collapsed ? "Déplier les devoirs terminés" : "Replier les devoirs terminés"}
                       onClick={() => setDoneOpen((open) => !open)}
                     >
@@ -327,31 +329,34 @@ function TasksWeek({ week, now }: { week: string; now: number }) {
                 </div>
               }
             >
-              {collapsed ? null : (
-                <div className="list">
-                  {section.items.map((assignment) => (
-                    <AssignmentCard
-                      key={assignment.id}
-                      assignment={assignment}
-                      now={now}
-                      busy={Boolean(pending[assignment.id])}
-                      assistantDisabled={assistantDisabled}
-                      assistantReasonId={assistantDisabled ? "tasks-assistant-reason" : undefined}
-                      manualReady={manualSubjects.includes(assignment.subject)}
-                      lessonReady={lessonSubjects.includes(assignment.subject)}
-                      help={help?.id === assignment.id ? help : null}
-                      revisionBusy={Boolean(revisionPending[assignment.id])}
-                      assistantBusy={assistantBusy}
-                      onToggle={(next) => void toggle(assignment, next)}
-                      onOpenAttachment={(attachment) => void openAttachment(assignment, attachment)}
-                      onHelp={() => openHelp(assignment)}
-                      onOpenPhotoChooser={() => openPhotoChooser(assignment)}
-                      onCloseHelp={closeHelp}
-                      onGenerateSheet={() => void generateSheet(assignment)}
-                    />
-                  ))}
-                </div>
-              )}
+              <div
+                id={listId}
+                className="list"
+                hidden={collapsed}
+                style={collapsed ? { display: "none" } : undefined}
+              >
+                {section.items.map((assignment) => (
+                  <AssignmentCard
+                    key={assignment.id}
+                    assignment={assignment}
+                    now={now}
+                    busy={Boolean(pending[assignment.id])}
+                    assistantDisabled={assistantDisabled}
+                    assistantReasonId={assistantDisabled ? "tasks-assistant-reason" : undefined}
+                    manualReady={manualSubjects.includes(assignment.subject)}
+                    lessonReady={lessonSubjects.includes(assignment.subject)}
+                    help={help?.id === assignment.id ? help : null}
+                    revisionBusy={Boolean(revisionPending[assignment.id])}
+                    assistantBusy={assistantBusy}
+                    onToggle={(next) => void toggle(assignment, next)}
+                    onOpenAttachment={(attachment) => void openAttachment(assignment, attachment)}
+                    onHelp={() => openHelp(assignment)}
+                    onOpenPhotoChooser={() => openPhotoChooser(assignment)}
+                    onCloseHelp={closeHelp}
+                    onGenerateSheet={() => void generateSheet(assignment)}
+                  />
+                ))}
+              </div>
             </Section>
           );
         })

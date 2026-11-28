@@ -4,6 +4,8 @@ import { join } from "node:path";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const dialog = readFileSync(join(ROOT, "web/src/ui/Dialog.tsx"), "utf8");
+const stack = readFileSync(join(ROOT, "web/src/ui/dialogStack.ts"), "utf8");
+const chat = readFileSync(join(ROOT, "web/src/features/tasks/HomeworkChat.tsx"), "utf8");
 const index = readFileSync(join(ROOT, "web/index.html"), "utf8");
 
 function between(text: string, start: string, end: string): string {
@@ -56,5 +58,33 @@ describe("dialogues modaux inertes (#930)", () => {
     expect(dialog).toContain("last.focus()");
     expect(dialog).toContain("first.focus()");
     expect(dialog).toContain('aria-modal="true"');
+  });
+});
+
+// #1257 : le panneau seul ne suffit pas comme point d'entrée, sinon
+// Shift+Tab sort du dialogue avant même que le piège ait une borne.
+describe("dialogues modaux — entrée, sortie et formulaires sales (#1257)", () => {
+  test("le focus d'entrée vise un champ ou une action, jamais l'en-tête", () => {
+    const entree = between(dialog, "function initialFocus", "// Le dialogue vit");
+    expect(entree).toContain('querySelector<HTMLElement>("[data-autofocus]")');
+    expect(entree).toContain('!element.closest(".dialog__head")');
+    expect(entree).toContain("?? panel");
+    expect(chat).toContain("data-autofocus");
+  });
+
+  test("un formulaire sale ou occupé résiste au fond et au retour matériel", () => {
+    expect(dialog).toContain("dirty = false");
+    expect(dialog).toContain("if (!busyRef.current && !dirtyRef.current) closeRef.current();");
+    expect(dialog).toContain("!busy && !dirty");
+    expect(chat).toContain('dirty={draft.trim() !== ""}');
+  });
+
+  test("Échap appartient à la pile et ne ferme que le dialogue du dessus", () => {
+    const echap = between(stack, "function onEscape", "function listenEscape");
+    expect(echap).toContain('event.key !== "Escape"');
+    expect(echap).toContain("event.defaultPrevented");
+    expect(echap).toContain("closeTopDialog()");
+    // Un seul écouteur : les dialogues empilés ne se ferment plus ensemble.
+    expect(dialog).not.toContain('event.key === "Escape"');
   });
 });
