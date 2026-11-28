@@ -13,6 +13,11 @@ const iso = (day: number, hour: number, minute = 0): string => {
   return d.toISOString();
 };
 
+/** Horloge figée de la démonstration : lundi 19 octobre 2026, avant le
+ *  premier cours. Aucun horodatage du pont factice ne dépend de `Date.now()`,
+ *  sinon une capture ou un test changerait d'un jour à l'autre. */
+export const DEMO_NOW = Date.UTC(2026, 9, 19, 7, 45);
+
 interface LlmSource {
   type: string;
   label: string;

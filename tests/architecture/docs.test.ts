@@ -384,7 +384,9 @@ describe("registre d'invariants", () => {
       // +1 000 mort du rendu (#866), +580 FLAG_SECURE (#898), +600 réseau
       // local (#896). Marge : 12 000.
       ["android/README.md", 12_000],
-      ["web/README.md", 4_000],
+      // +3 200 pour le mode démo (#1244) : routes, scénarios et preuve
+      // d'exclusion du bundle.
+      ["web/README.md", 7_200],
       // +1000 pour le sandbox Chromium et le profil seccomp, +3800 pour
       // l'opérabilité (sondes, drain, cgroups, CA/HSTS), +300 pour la
       // disponibilité qui lance Chromium, le TLS blanc refusé et la sonde HOST.
