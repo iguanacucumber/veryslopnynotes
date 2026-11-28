@@ -10,6 +10,7 @@
 // inaperçu.
 import { copyFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { describeBundleBudget, measureBundleBudget } from "./bundle-budget";
 import { describeFontBudget, measureFontBudget } from "./font-budget";
 
 const ROOT = join(import.meta.dir, "..", "..");
@@ -151,11 +152,15 @@ if (import.meta.main) {
     console.error(`\nbuild web ÉCHOUÉ :\n${describeOutcome(r)}`);
     process.exitCode = 1;
   } else {
-    // Le budget ne juge que la SORTIE d'un build réussi : un test qui rejoue un
-    // processus mort avec une fausse commande n'a pas de fontes à mesurer.
-    const budget = measureFontBudget(join(outDir ? resolve(ROOT, outDir) : DEFAULT_OUT_DIR, "assets"));
-    console.log(`\n  ${describeFontBudget(budget)}`);
-    for (const failure of budget.failures) console.error(`  ÉCHEC budget fontes : ${failure}`);
-    if (budget.failures.length > 0) process.exitCode = 1;
+    // Les budgets ne jugent que la SORTIE d'un build réussi : un test qui rejoue
+    // un processus mort avec une fausse commande n'a pas de bundle à mesurer.
+    const sortie = outDir ? resolve(ROOT, outDir) : DEFAULT_OUT_DIR;
+    const fontes = measureFontBudget(join(sortie, "assets"));
+    console.log(`\n  ${describeFontBudget(fontes)}`);
+    for (const failure of fontes.failures) console.error(`  ÉCHEC budget fontes : ${failure}`);
+    const bundle = measureBundleBudget(sortie);
+    console.log(`  ${describeBundleBudget(bundle)}`);
+    for (const failure of bundle.failures) console.error(`  ÉCHEC budget bundle : ${failure}`);
+    if (fontes.failures.length > 0 || bundle.failures.length > 0) process.exitCode = 1;
   }
 }

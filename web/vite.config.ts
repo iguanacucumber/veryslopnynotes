@@ -19,6 +19,9 @@ export default defineConfig(({ command }) => {
       emptyOutDir: true,
       target: "es2018",
       sourcemap: false,
+      // Le graphe des imports (entrée, partagés, routes à la demande) est lu par
+      // le budget du bundle initial (tests/architecture/bundle-budget.test.ts).
+      manifest: true,
       // Une seule feuille : le CSS des routes garde l'ordre du graphe statique
       // (les règles de base passent après les règles d'écran). Découpé par
       // route, il arrivait après coup et renversait la cascade (marges des

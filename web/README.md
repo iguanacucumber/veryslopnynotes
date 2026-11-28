@@ -128,6 +128,11 @@ schéma par écran.
 
 - JS initial < 250 Ko gzip ; **Chromium 111+** (`color-mix()` porte les
   palettes, test `tests/architecture/webview-compat.test.ts`).
+- Mesure du test : scripts de `index.html`, entrée, chunks partagés et accueil
+  (`src/routes/index.tsx`) lus dans le manifeste Vite, soit **127,8 Ko gzip
+  (381,4 Ko brut)** ; seuil **160 Ko gzip** (#1261, marge ~25 % pour une montée
+  de version, pas pour une route réimportée), vérifié par
+  `tests/architecture/bundle-budget.test.ts`.
 - Fontes : cinq sous-ensembles WOFF2 (400 à 800), **165 Ko gzip** au total,
   34 Ko max par fichier, mesurés par `make web-build` ; 500/600/700 préchargées.
   Latin-1, étendu A, ponctuation, flèches et maths ; régénérés avec
