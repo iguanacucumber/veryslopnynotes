@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { animateNavigation, withViewTransition } from "../../web/src/ui/viewTransition";
+import { APP_CSS_PARTS, appCssSource } from "./app-css";
 
 const ROOT = join(import.meta.dir, "..", "..");
 
@@ -141,7 +142,7 @@ describe("web mouvement", () => {
   });
 
   test("barre d'onglets : dock flottant, cinq onglets, capsule active", () => {
-    const css = readFileSync(join(ROOT, "web/src/styles/app.css"), "utf8");
+    const css = appCssSource();
     const tabbar = css.match(/\.tabbar\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(tabbar).toContain("position: fixed");
     expect(tabbar).toContain("left: 50%");
@@ -154,7 +155,7 @@ describe("web mouvement", () => {
   });
 
   test("en-tête : plat sur la page, identité en surimpression sur l'accueil", () => {
-    const css = readFileSync(join(ROOT, "web/src/styles/app.css"), "utf8");
+    const css = appCssSource();
     const topbar = css.match(/\.topbar\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(topbar).toContain("background: var(--page)");
     expect(css).toMatch(/\.topbar--home\s*\{[^}]*position:\s*fixed/);
@@ -167,7 +168,7 @@ describe("web mouvement", () => {
     // Propriétés tolérées dans un `@keyframes` : composition seulement.
     const allowed = new Set(["opacity", "transform", "width", "stroke-dashoffset", "background-position"]);
     const files = [
-      join(ROOT, "web/src/styles/app.css"),
+      ...APP_CSS_PARTS,
       join(ROOT, "web/src/styles/liquid-glass.css"),
       join(ROOT, "web/src/styles/frutiger-aero.css"),
       ...["grades", "home", "settings", "timetable"].map((feature) =>

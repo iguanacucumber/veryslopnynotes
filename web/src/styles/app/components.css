@@ -1,0 +1,340 @@
+.subject-mark {
+  display: inline-block;
+  flex: 0 0 auto;
+}
+
+/* --- Lignes de liste (Profil, Réglages) ---------------------------------- */
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 60px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--item);
+  box-shadow: none;
+  color: inherit;
+  text-align: left;
+  transition: background var(--duration) var(--ease), transform var(--duration) var(--ease);
+}
+
+.list-row:hover,
+.list-row:active {
+  background: var(--panel-tint);
+}
+
+.list-row:active {
+  transform: scale(0.99);
+}
+
+.list-row__leading {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.list-row__title {
+  display: block;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.list-row__subtitle {
+  display: block;
+  color: var(--secondary);
+  font-size: 15px;
+  line-height: 19px;
+  font-weight: 500;
+}
+
+.list-row--danger,
+.list-row--danger .list-row__subtitle {
+  color: var(--danger-ink);
+}
+
+/* Ligne d'information : même gabarit qu'une ligne de liste, sans l'affordance
+   du clic (les comptes liés se lisent, ils ne se sélectionnent pas). */
+.list-row--static,
+.list-row--static:hover,
+.list-row--static:active {
+  background: var(--item);
+  cursor: default;
+  transform: none;
+}
+
+/* État de session dans le héros du profil : un point et une phrase, posés
+   sous l'identité. La teinte vient du héros, donc elle suit la palette. */
+.account-hero__status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 7px 0 0;
+  color: var(--on-brand-soft);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+
+.account-hero__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-xs);
+  background: var(--on-brand);
+  flex: 0 0 auto;
+}
+
+/* Carte d'erreur : le bord porte le signal, le fond reste une teinte discrète
+   (le rouge plein est réservé aux notices et aux boutons destructifs). */
+.card--danger {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 5%, var(--surface));
+}
+
+.error-box__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* --- Dialogue modal ------------------------------------------------------- */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right))
+    calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  background: var(--overlay);
+  animation: dialog-fade 160ms var(--ease) both;
+}
+
+.dialog {
+  width: 100%;
+  max-width: 440px;
+  max-height: calc(
+    var(--app-height) - 32px - var(--safe-top) - var(--safe-bottom)
+  );
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  outline: none;
+  animation: dialog-rise 220ms var(--ease-out) both;
+}
+
+.dialog__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.dialog__icon {
+  display: inline-flex;
+  color: var(--danger-ink);
+}
+
+.dialog__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 19px;
+  line-height: 25px;
+  font-weight: 700;
+}
+
+.dialog__body {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+/* Fenêtre de conversation : hauteur utile, en-tête fixe, fil qui défile,
+   compositeur collé en bas. Le clavier réduit `--app-height`, donc la fenêtre
+   ne passe jamais dessous. */
+.dialog.dialog--chat {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  height: min(
+    calc(var(--app-height) - 24px - var(--safe-top) - var(--safe-bottom)),
+    820px
+  );
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 28px;
+  background: var(--surface);
+}
+
+.dialog--chat .dialog__head {
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.dialog--chat .dialog__icon {
+  color: var(--brand);
+}
+
+.dialog--chat .dialog__title {
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.dialog--chat .dialog__actions {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .dialog.dialog--chat {
+    height: calc(var(--app-height) - 16px);
+    border-radius: var(--radius-2xl);
+  }
+
+  .dialog-backdrop:has(.dialog--chat) {
+    padding: 8px;
+  }
+}
+
+@keyframes dialog-fade {
+  from { opacity: 0; }
+}
+
+@keyframes dialog-rise {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+}
+
+/* Choix de la source photo (Tâches, Cahier) : deux cibles pleine largeur
+   dans un dialogue, lisibles sans dépendre de la taille du libellé. */
+.photo-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.photo-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  transition: background var(--duration) var(--ease), border-color var(--duration) var(--ease);
+}
+
+.photo-choice:hover {
+  border-color: var(--rule-strong);
+  background: var(--panel-tint);
+}
+
+.photo-choice:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.photo-choice__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-xs);
+  background: var(--panel);
+  color: var(--brand-deep);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.row--between {
+  justify-content: space-between;
+}
+
+.row--wrap {
+  flex-wrap: wrap;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.tiny {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0 4px;
+  padding: 6px;
+  border-top: 0;
+}
+
+.section-title__heading {
+  margin: 0;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: 0;
+  opacity: 0.6;
+}
+
+.stack > section:first-child .section-title,
+.stack > .sr-only + section .section-title,
+.stack > .page-heading + section .section-title {
+  margin-top: 0;
+}

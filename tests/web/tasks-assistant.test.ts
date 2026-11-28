@@ -1,8 +1,7 @@
 import { useParisTz } from "./setup";
 
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { tasksSource } from "./tasks-source";
 import {
   assignmentHasAssistantMaterial,
   homeworkRefusalText,
@@ -80,10 +79,7 @@ describe("web tâches — refus de l'assistant (#416)", () => {
   });
 
   test("l'écran n'affiche jamais le corps brut d'un refus", () => {
-    const source = readFileSync(
-      join(import.meta.dir, "..", "..", "web", "src", "features", "tasks", "TasksScreen.tsx"),
-      "utf8",
-    );
+    const source = tasksSource();
     const debut = source.indexOf("if (result.refused) {");
     expect(debut).toBeGreaterThan(-1);
     const branche = source.slice(debut, source.indexOf("} else if (!result.ok)", debut));

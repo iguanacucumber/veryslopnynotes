@@ -1,4 +1,5 @@
 import { useParisTz } from "./setup";
+import { appCssSource } from "./app-css";
 
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -626,7 +627,7 @@ describe("écrans — garde-fous de source", () => {
     expect(messages).toContain("<Dialog");
     expect(messages).toContain("btn--danger btn--small");
     expect(messages).not.toContain("minHeight: 48");
-    expect(read("styles/app.css")).toContain("min-height: var(--tap)");
+    expect(appCssSource()).toContain("min-height: var(--tap)");
     expect(read("styles/tokens.css")).toContain("--tap: 48px");
     expect(read("features/attendance/SchoolLifeScreens.tsx")).not.toContain("minHeight: 48");
     // Une seule flèche : celle de la coquille. Le fil et la composition sont

@@ -17,6 +17,7 @@ import {
   boundedNotice,
 } from "../../web/src/features/assistant/notices";
 import { AI_VISION_RETENTION_NOTE } from "../../web/src/features/assistant/consent";
+import { tasksSource } from "./tasks-source";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const DATA = join(ROOT, "android", "data", "src", "main", "java", "fr", "veryslopnynotes", "data");
@@ -120,7 +121,7 @@ describe("IA — rappel de coût avant l'usage", () => {
     expect(source(join(WEB, "features/settings/AssistantCards.tsx"))).toContain("AI_MODEL_NOTE");
     expect(source(join(WEB, "features/tasks/HomeworkChat.tsx"))).toContain("<AiCostReminder short");
     expect(source(join(WEB, "features/teacher/TeacherScreen.tsx"))).toContain("<AiCostReminder short");
-    expect(source(join(WEB, "features/tasks/TasksScreen.tsx"))).toContain("<AiCostReminder />");
+    expect(tasksSource()).toContain("<AiCostReminder />");
   });
 
   test("la rétention des photos est divulguée sans promesse absolue", () => {
@@ -130,7 +131,7 @@ describe("IA — rappel de coût avant l'usage", () => {
     expect(AI_VISION_RETENTION_NOTE).toContain("Selon la politique d’OpenRouter");
     expect(AI_VISION_RETENTION_NOTE).toContain("ne peut pas garantir");
     expect(AI_VISION_RETENTION_NOTE).not.toMatch(/zéro rétention|zéro conservation|jamais conserv/i);
-    expect(source(join(WEB, "features/tasks/TasksScreen.tsx"))).toContain("AI_VISION_RETENTION_NOTE");
+    expect(tasksSource()).toContain("AI_VISION_RETENTION_NOTE");
     expect(source(join(WEB, "features/help/HelpScreen.tsx"))).toContain("AI_VISION_RETENTION_NOTE");
   });
 

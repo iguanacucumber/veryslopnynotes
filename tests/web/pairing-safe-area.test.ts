@@ -7,11 +7,12 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyViewport } from "../../web/src/lib/viewport";
+import { appCssSource } from "./app-css";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 const tokens = read("web/src/styles/tokens.css");
-const css = read("web/src/styles/app.css");
+const css = appCssSource();
 const pairing = read("web/src/features/pairing/PairingScreen.tsx");
 const app = read("web/src/App.tsx");
 const gate = read("web/src/ui/SessionGate.tsx");
