@@ -61,6 +61,12 @@ describe("course notes — bridge and screen (#586)", () => {
     expect(after.subjects.flatMap((item) => item.notes).some((item) => item.id === summary!.id)).toBe(false);
   });
 
+  test("le libellé du manuel porte une cible tactile de 48 px", () => {
+    const css = source("features/course-notes/course-notes.css");
+    const block = /\.course-notes-manual__label \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
+    expect(block).toContain("min-height: var(--tap)");
+  });
+
   test("the manual toggle is per subject", async () => {
     const disabled = await mockCall<LessonSaveResult>("lessons.setManual", {
       subject: "MATHEMATIQUES",

@@ -131,7 +131,9 @@
 }
 
 .grades-hero__value {
-  color: var(--brand);
+  /* `--brand` sur une teinte de marque passe sous 3:1 en Liquid Glass :
+     la variante profonde est celle prévue pour le texte. */
+  color: var(--brand-deep);
   font-size: 32px;
   line-height: 40px;
   font-weight: 700;

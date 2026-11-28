@@ -170,11 +170,10 @@
 
 .tt-day__title {
   margin: 0;
-  color: var(--ink);
+  color: var(--secondary);
   font-size: 17px;
   line-height: 22px;
   font-weight: 600;
-  opacity: 0.6;
 }
 
 .tt-day__pill {

@@ -384,7 +384,7 @@ export function Avatar({ name, size = 40, src }: { name: string; size?: number; 
         justifyContent: "center",
         border: 0,
         background: src ? "transparent" : "var(--brand-pale)",
-        color: src ? "var(--ink-soft)" : "var(--brand-solid)",
+        color: src ? "var(--ink-soft)" : "var(--brand-deep)",
         fontWeight: 700,
         letterSpacing: "0.02em",
         fontSize: size * 0.32,

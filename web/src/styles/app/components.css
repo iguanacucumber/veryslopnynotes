@@ -326,11 +326,11 @@
 
 .section-title__heading {
   margin: 0;
+  color: var(--secondary);
   font-size: 17px;
   line-height: 22px;
   font-weight: 600;
   letter-spacing: 0;
-  opacity: 0.6;
 }
 
 .stack > section:first-child .section-title,

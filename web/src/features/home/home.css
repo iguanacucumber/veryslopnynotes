@@ -37,7 +37,9 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  color: var(--ink);
+  /* Le gris vient de la couleur, jamais d'une opacité : 60 % d'encre par-dessus
+     une teinte de palette tombe à 4,11:1 en Material. */
+  color: var(--secondary);
   font-size: 17px;
   line-height: 22px;
   font-weight: 600;
@@ -45,7 +47,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  opacity: 0.6;
 }
 
 .home-widget__more {
