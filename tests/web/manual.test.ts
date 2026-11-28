@@ -6,6 +6,7 @@ import { mockCall } from "../../web/src/bridge/mock";
 import { assignmentHasAssistantMaterial } from "../../web/src/features/tasks/assignments";
 import { manualCanSave, manualPromptDue, manualSaveNotice } from "../../web/src/features/settings/model";
 import { readBridgeSource } from "../unit/fixtures/bridge-source";
+import { tasksSource } from "./tasks-source";
 
 const WEB = join(import.meta.dir, "..", "..", "web", "src");
 
@@ -94,7 +95,7 @@ describe("manuel — source de l'assistant", () => {
   });
 
   test("l'écran Tâches tient compte du manuel sans divulguer l'envoi", () => {
-    const tasks = source("features/tasks/TasksScreen.tsx");
+    const tasks = tasksSource();
     const chat = source("features/tasks/HomeworkChat.tsx");
     expect(tasks).toContain("assignmentHasAssistantMaterial(assignment, manualReady, lessonReady)");
     expect(chat).not.toContain("Ce qui est envoyé");

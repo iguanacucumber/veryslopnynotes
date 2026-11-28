@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { llmSaveError } from "../../web/src/features/settings/model";
 import { cardActionFlags } from "../../web/src/features/tasks/actions";
+import { tasksSource } from "./tasks-source";
 
 const WEB = join(import.meta.dir, "..", "..", "web", "src");
 
@@ -43,7 +44,7 @@ describe("IA — refus d'enregistrement de la clé", () => {
 });
 
 describe("IA — aide devoirs", () => {
-  const tasks = source("features/tasks/TasksScreen.tsx");
+  const tasks = tasksSource();
   const chat = source("features/tasks/HomeworkChat.tsx");
 
   test("fermer l'aide ignore la réponse en vol (pas de réouverture tardive)", () => {
@@ -223,8 +224,9 @@ describe("IA — aide devoirs", () => {
 
   test("pendant la vérification, l'écran ne dit pas déjà « désactivé »", () => {
     expect(tasks).toContain("const assistantChecking = llm.configured === null");
-    expect(tasks).toContain("{assistantChecking ? (");
+    expect(tasks).toContain("if (checking) {");
     expect(tasks).toContain("Assistant devoirs");
+    expect(tasks.indexOf("if (checking) {")).toBeLessThan(tasks.indexOf("if (disabled) {"));
   });
 
   test("un devoir peut générer sa fiche par le pont existant, semaine affichée incluse (#369, #596)", () => {

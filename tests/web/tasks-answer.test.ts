@@ -8,6 +8,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { tasksSource } from "./tasks-source";
 import { mockCall } from "../../web/src/bridge/mock";
 import {
   homeworkFollowUpQuestion,
@@ -160,7 +161,7 @@ describe("aide devoirs — pont et panneau (#629)", () => {
   });
 
   test("le chat rend la réponse, les sources et les CTA contextuels", () => {
-    const tasks = source("features/tasks/TasksScreen.tsx");
+    const tasks = tasksSource();
     const chat = source("features/tasks/HomeworkChat.tsx");
     expect(chat).toContain("<MarkdownBody text={turn.answer} />");
     // Les étapes restent une donnée du pont, jamais un bloc « Démarche » à l'écran.

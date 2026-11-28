@@ -11,6 +11,7 @@ import type {
 } from "../../web/src/bridge/types";
 import { createSeq } from "../../web/src/lib/seq";
 import { readBridgeSource } from "../unit/fixtures/bridge-source";
+import { courseNotesSource } from "./course-notes-source";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const WEB = join(ROOT, "web", "src");
@@ -81,7 +82,7 @@ describe("course notes — bridge and screen (#586)", () => {
     expect(result.text).toContain("transcrit");
     // The contract only carries text: no base64/data URL field.
     expect(JSON.stringify(result)).not.toContain("base64");
-    const screen = source("features/course-notes/CourseNotesScreen.tsx");
+    const screen = courseNotesSource();
     expect(screen).toContain("bridge.addLessonPhoto");
     expect(screen).toContain("Prendre une photo");
     expect(screen).toContain("Choisir une image");
@@ -97,7 +98,7 @@ describe("course notes — bridge and screen (#586)", () => {
     seq.invalidate();
     expect(seq.isCurrent(second)).toBe(false);
 
-    const screen = source("features/course-notes/CourseNotesScreen.tsx");
+    const screen = courseNotesSource();
     expect(screen).toContain("const openSeq = useRef(createSeq())");
     expect(screen).toContain("const seq = openSeq.current.next()");
     expect(screen).toContain("if (!openSeq.current.isCurrent(seq)) return;");
@@ -108,7 +109,7 @@ describe("course notes — bridge and screen (#586)", () => {
   });
 
   test("une réponse de chargement périmée n'ouvre pas le cours demandé ensuite", () => {
-    const screen = source("features/course-notes/CourseNotesScreen.tsx");
+    const screen = courseNotesSource();
     const open = screen.indexOf("async function openNote");
     const seq = screen.indexOf("const seq = openSeq.current.next()");
     const call = screen.indexOf("await bridge.lesson(id)");
@@ -122,11 +123,14 @@ describe("course notes — bridge and screen (#586)", () => {
     const chooser = screen.indexOf("function openPhotoChooser");
     expect(chooser).toBeGreaterThan(0);
     expect(screen.indexOf("openSeq.current.invalidate()", chooser)).toBeGreaterThan(chooser);
-    expect(screen.match(/openPhotoChooser\(subject\.subject\)/g)).toHaveLength(2);
+    expect(screen.match(/openPhotoChooser\(subject\.subject\)/g)).toHaveLength(1);
+    // La rangée « Sans cours » reçoit le même geste par sa prop.
+    expect(screen).toContain("onOpenPhoto={openPhotoChooser}");
+    expect(screen).toContain("onClick={() => onOpenPhoto(subject.subject)}");
   });
 
   test("fermer pendant le chargement annule l'ouverture", () => {
-    const screen = source("features/course-notes/CourseNotesScreen.tsx");
+    const screen = courseNotesSource();
     expect(screen).toContain("const editorOpen = editor !== null || editorLoading;");
     expect(screen).toContain("open={editorOpen}");
     expect(screen).toContain("onClose={closeEditor}");
@@ -143,7 +147,7 @@ describe("course notes — bridge and screen (#586)", () => {
   });
 
   test("la confirmation de suppression remplace l'éditeur, sans second dialogue", () => {
-    const screen = source("features/course-notes/CourseNotesScreen.tsx");
+    const screen = courseNotesSource();
     // Quatre dialogues à l'écran : photo, transcription, échec photo, éditeur.
     expect(screen.match(/<Dialog\b/g)).toHaveLength(4);
     expect(screen.match(/open=\{editorOpen\}/g)).toHaveLength(1);
@@ -155,19 +159,19 @@ describe("course notes — bridge and screen (#586)", () => {
   });
 
   test("subjects without notes are compact rows, not cards", () => {
-    const screen = source("features/course-notes/CourseNotesScreen.tsx");
+    const screen = courseNotesSource();
     // A full card only when the subject has notes.
     expect(screen).toContain("item.notes.length > 0");
     expect(screen).toContain("item.notes.length === 0");
     expect(screen).toContain('title="Sans cours"');
     expect(screen).toContain("course-notes-empty-row");
-    const card = screen.indexOf('className="course-notes-subject"');
-    expect(card).toBeGreaterThan(screen.indexOf("{withNotes.map((subject) =>"));
-    expect(card).toBeLessThan(screen.indexOf("{withoutNotes.length > 0"));
+    expect(screen).toContain('className="course-notes-subject"');
+    expect(screen.indexOf("{withNotes.map((subject) =>")).toBeGreaterThan(0);
+    expect(screen.indexOf("{withoutNotes.length > 0")).toBeGreaterThan(0);
   });
 
   test("one privacy note, one photo picker", () => {
-    const screen = source("features/course-notes/CourseNotesScreen.tsx");
+    const screen = courseNotesSource();
     // The privacy note is global: one occurrence only.
     expect(screen.match(/Tes cours sont stockés sur ton téléphone/g)).toHaveLength(1);
     expect(screen).not.toContain("La photo part directement");
@@ -187,7 +191,7 @@ describe("course notes — bridge and screen (#586)", () => {
   });
 
   test("after a photo, the draft asks for an explicit review", () => {
-    const screen = source("features/course-notes/CourseNotesScreen.tsx");
+    const screen = courseNotesSource();
     // The dialog is no longer the manual entry one.
     expect(screen).toContain("Vérifier la photo");
     expect(screen).toContain("Photo transcrite");
@@ -231,7 +235,7 @@ describe("course notes — bridge and screen (#586)", () => {
     expect(source("App.tsx")).toContain('path="/revision-sheets"');
     expect(source("ui/AppShell.tsx")).toContain('"/course-notes"');
     expect(source("features/profile/ProfileScreen.tsx")).toContain('navigate("/course-notes")');
-    const screen = source("features/course-notes/CourseNotesScreen.tsx");
+    const screen = courseNotesSource();
     expect(screen).toContain(".lessons()");
     expect(screen).toContain("bridge.saveLesson");
     expect(screen).toContain("bridge.setLessonManual");

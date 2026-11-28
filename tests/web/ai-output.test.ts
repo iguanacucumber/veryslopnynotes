@@ -12,6 +12,7 @@ import {
   AiOutputLabel,
   withAiOutputLabel,
 } from "../../web/src/features/assistant/AiOutput";
+import { courseNotesSource } from "./course-notes-source";
 
 const WEB = join(import.meta.dir, "..", "..", "web", "src");
 
@@ -56,7 +57,7 @@ describe("IA — étiquette des sorties", () => {
       "features/teacher/ExercisesScreen.tsx",
       "features/course-notes/CourseNotesScreen.tsx",
     ]) {
-      const screen = source(path);
+      const screen = path.includes("course-notes") ? courseNotesSource() : source(path);
       expect({ path, label: screen.includes("<AiOutputLabel") }).toEqual({ path, label: true });
       expect({ path, report: screen.includes("<AiReportButton") }).toEqual({ path, report: true });
     }

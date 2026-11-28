@@ -1,0 +1,67 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+}
+
+/* Le contenu reste au-dessus du fond ambiant. */
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: "SN Pro", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+  caret-color: var(--brand-solid);
+  scrollbar-color: var(--rule-strong) transparent;
+}
+
+::selection {
+  background: var(--brand-solid);
+  color: var(--on-brand);
+}
+
+html {
+  /* Le geste d'accueil et le clavier recouvrent le bas du viewport : le
+     navigateur ramène un champ focalisé au bord du SCROLLPORT, pas au-dessus
+     des zones sûres. Sans ce `scroll-padding`, le PIN atterrit sous le geste. */
+  scroll-padding-top: var(--safe-top);
+  scroll-padding-right: var(--safe-right);
+  scroll-padding-bottom: calc(var(--safe-bottom) + var(--keyboard-bottom));
+  scroll-padding-left: var(--safe-left);
+  scrollbar-color: var(--rule-strong) transparent;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: var(--brand-deep);
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand-deep);
+  outline-offset: 2px;
+}

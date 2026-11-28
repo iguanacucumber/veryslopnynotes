@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { mockCall } from "../../web/src/bridge/mock";
 import { BRIDGE_TIMEOUTS } from "../../web/src/bridge/types";
 import { readBridgeSource } from "../unit/fixtures/bridge-source";
+import { tasksSource } from "./tasks-source";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const WEB = join(ROOT, "web", "src");
@@ -47,7 +48,7 @@ describe("devoirs — photo d'énoncé (#588)", () => {
   });
 
   test("l'écran propose la photo même sans consigne ni manuel", () => {
-    const tasks = source("features/tasks/TasksScreen.tsx");
+    const tasks = tasksSource();
     const chat = source("features/tasks/HomeworkChat.tsx");
     expect(tasks).toContain("bridge.solveHomeworkPhoto");
     expect(tasks).toContain("Photos de l’énoncé");
@@ -69,7 +70,7 @@ describe("devoirs — photo d'énoncé (#588)", () => {
   });
 
   test("un seul bouton photo ouvre le dialogue de source (#610)", () => {
-    const tasks = source("features/tasks/TasksScreen.tsx");
+    const tasks = tasksSource();
     const icons = source("ui/icons.tsx");
     expect(icons).toContain("export const IconImage");
     expect(tasks).toContain("<Dialog");

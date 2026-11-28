@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { mockCall } from "../../web/src/bridge/mock";
 import type { TextSizeState } from "../../web/src/bridge/types";
+import { appCssSource } from "./app-css";
 import {
   TEXT_SIZE_OPTIONS,
   effectiveTextZoom,
@@ -43,7 +44,7 @@ describe("taille du texte (#942)", () => {
     expect(isLargeText(125)).toBe(false);
     expect(isLargeText(150)).toBe(true);
     expect(isLargeText(200)).toBe(true);
-    const css = source("styles/app.css");
+    const css = appCssSource();
     expect(css).toContain('html[data-text-zoom="large"]');
     expect(css).toContain("white-space: normal");
     // Les libellés qui vivaient en nowrap hors de la coquille refluent aussi :

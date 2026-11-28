@@ -1,0 +1,127 @@
+/* --- Semaine (Tâches, Cours) --------------------------------------------- */
+
+/* Papillon met la semaine dans l'en-tête ; sur le web elle reste une ligne
+   plate sous celui-ci, sans carte ni ombre. */
+.card.week-nav {
+  padding: 0 6px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.week-nav__label {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 700;
+}
+
+.week-nav__detail {
+  color: var(--secondary);
+  font-size: 15px;
+  line-height: 19px;
+  font-weight: 600;
+}
+
+.week-nav__row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 4px;
+}
+
+.week-nav__arrow {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  transition: background var(--duration) var(--ease);
+}
+
+.week-nav__arrow::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+}
+
+.week-nav__arrow:hover,
+.week-nav__arrow:active {
+  background: var(--item);
+}
+
+.week-nav__arrow:active {
+  transform: scale(0.92);
+}
+
+.week-nav__today {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 3px 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  transition: transform var(--duration) var(--ease-out), background var(--duration) var(--ease);
+}
+
+.week-nav__today:hover:not(:disabled) {
+  background: var(--item);
+}
+
+.week-nav__today:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.week-nav__today:disabled {
+  background: transparent;
+  opacity: 1;
+  cursor: default;
+}
+
+.page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 6px 0;
+  padding-bottom: 2px;
+}
+
+.page-heading__text {
+  min-width: 0;
+}
+
+.page-heading__title {
+  margin: 0;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* Le contexte est un sous-titre, jamais un kicker au-dessus du titre. */
+.page-heading__eyebrow {
+  display: block;
+  margin-top: 1px;
+  color: var(--secondary);
+  font-size: 15px;
+  line-height: 19px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.page-heading__action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}

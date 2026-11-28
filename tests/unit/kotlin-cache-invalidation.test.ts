@@ -215,7 +215,10 @@ describe("câblage de l'invalidation et de la fenêtre (#369)", () => {
   const discussions = source(join(DATA, "DiscussionsRepository.kt"));
   const payloads = payloadsSource();
   const bridge = readBridgeSource();
-  const tasks = source(join(WEB, "features", "tasks", "TasksScreen.tsx"));
+  const tasks = [
+    source(join(WEB, "features", "tasks", "TasksScreen.tsx")),
+    source(join(WEB, "features", "tasks", "useHomeworkAssistant.ts")),
+  ].join("\n");
   const client = source(join(WEB, "bridge", "client.ts"));
 
   test("le toggle invalide le cache APRÈS l'écriture confirmée", () => {
