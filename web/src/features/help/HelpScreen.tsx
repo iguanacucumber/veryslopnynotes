@@ -109,13 +109,13 @@ export default function HelpScreen() {
         <Card className="card--flat">
           <p className="help-paragraph">
             VerySlopyNyNotes demande Android 8.0 (API 26) ou plus et une WebView
-            système Chromium 100 ou plus récente. La WebView est le moteur fourni
+            système Chromium 111 ou plus récente. La WebView est le moteur fourni
             par Android System WebView ou Chrome : elle se met à jour dans le
             Play Store.
           </p>
           <ul className="help-list">
             <li>Android 7 ou plus ancien : l’app ne s’installe pas.</li>
-            <li>WebView plus ancienne que Chromium 100 : l’app affiche un écran de mise à jour au lieu de planter.</li>
+            <li>WebView plus ancienne que Chromium 111 : l’app affiche un écran de mise à jour au lieu de planter.</li>
             <li>Après la mise à jour, relance l’app.</li>
           </ul>
         </Card>
@@ -130,7 +130,7 @@ export default function HelpScreen() {
           <ul className="help-list">
             <li>TalkBack n’a pas encore été vérifié sur un appareil réel.</li>
             <li>La police système à 200 % n’a pas été validée visuellement : 100 %, 125 % et 150 % restent les choix sûrs dans Réglages → Apparence.</li>
-            <li>Le rendu n’est scanné que sur Chromium 156 : le minimum WebView Chromium 100 reste une exigence, pas une preuve.</li>
+            <li>Le rendu est scanné sur le Chromium courant de Playwright : le minimum Chromium 111 est vérifié par les seuils de support des APIs, pas par une capture sur 111.</li>
             <li>Pour signaler un problème, ouvre une issue GitHub : version de l’app, version d’Android et de la WebView, écran et étape, sans aucune donnée scolaire.</li>
           </ul>
         </Card>

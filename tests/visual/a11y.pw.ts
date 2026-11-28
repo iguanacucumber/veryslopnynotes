@@ -124,6 +124,18 @@ async function ouvrir(page: Page, route: string, dark: boolean): Promise<void> {
   );
 }
 
+/** Le runner doit couvrir le plancher : une capture sur un moteur plus ancien
+ *  ne prouverait pas le rendu promis. Les APIs progressives en sont exclues. */
+async function verifierPlancher(page: Page): Promise<void> {
+  const support = await page.evaluate(() => ({
+    colorMix: CSS.supports("color", "color-mix(in srgb, red, blue)"),
+    has: CSS.supports("selector(:has(*))"),
+    viewTransition: typeof document.startViewTransition === "function",
+    inert: "inert" in HTMLElement.prototype,
+  }));
+  expect(support).toEqual({ colorMix: true, has: true, viewTransition: true, inert: true });
+}
+
 async function scannerAxe(page: Page): Promise<Violation[]> {
   // `evaluate` traverse CDP hors CSP (`script-src 'self'`) ; un addScriptTag
   // inline serait refusé par la politique du document.
@@ -231,6 +243,7 @@ async function masques(page: Page): Promise<Locator[]> {
 for (const [name, route] of SMOKE_ROUTES) {
   test(`${name} (${route}) — axe, contraste et capture`, async ({ page }) => {
     await ouvrir(page, route, false);
+    await verifierPlancher(page);
 
     const clair = await scannerAxe(page);
     expect(clair, formaterViolations(route, "clair", clair)).toEqual([]);

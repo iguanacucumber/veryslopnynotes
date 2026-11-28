@@ -126,16 +126,17 @@ schéma par écran.
 
 ## Budget
 
-- JS initial < 250 Ko gzip.
-- Fontes : cinq sous-ensembles WOFF2 (400 à 800), **165 Ko gzip** au total et
-  34 Ko par fichier, mesurés par `make web-build` ; 500/600/700 préchargées.
-  Latin-1, Latin étendu A, ponctuation, flèches et maths ; régénérer avec
-  `pyftsubset` depuis les TTF SN Pro (<https://github.com/supernotes/sn-pro>).
-- Pas de bibliothèque de composants : CSS + composants maison.
+- JS initial < 250 Ko gzip ; **Chromium 111+** (`color-mix()` porte les
+  palettes, test `tests/architecture/webview-compat.test.ts`).
+- Fontes : cinq sous-ensembles WOFF2 (400 à 800), **165 Ko gzip** au total,
+  34 Ko max par fichier, mesurés par `make web-build` ; 500/600/700 préchargées.
+  Latin-1, étendu A, ponctuation, flèches et maths ; régénérés avec
+  `pyftsubset` (TTF SN Pro, dépôt `supernotes/sn-pro`).
+- Pas de bibliothèque de composants : CSS maison.
 - `prefers-reduced-motion` coupe les transitions.
 - Mouvement (#336) : transitions de route par View Transition native
-  (`src/ui/viewTransition.ts`, repli en navigation simple si l'API manque), et
-  animations CSS en `transform`/`opacité` uniquement (testé).
-- Couleurs : tout passe par les variables de `src/styles/tokens.css`, posées par
-  `src/lib/schemes.ts` (5 palettes × clair/sombre). Aucune couleur en dur dans
-  un écran : une palette retirée retombe sur la palette par défaut.
+  (`src/ui/viewTransition.ts`, repli sans animation), et animations CSS en
+  `transform`/opacité uniquement (testé).
+- Couleurs : variables de `src/styles/tokens.css`, posées par
+  `src/lib/schemes.ts` (5 palettes × clair/sombre). Aucune couleur en dur ;
+  palette retirée = palette par défaut.
