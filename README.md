@@ -9,7 +9,7 @@
 <p align="center">
   <a href="LICENSE"><img alt="Licence : GPL-3.0-only" src="https://img.shields.io/badge/license-GPL--3.0--only-blue.svg"></a>
   <a href="shared/contracts/api.openapi.yaml"><img alt="Contracts 0.11.0" src="https://img.shields.io/badge/contracts-0.11.0-blue.svg"></a>
-  <a href="https://bun.sh"><img alt="Bun 1.4.4" src="https://img.shields.io/badge/bun-1.4.4-f9f1de.svg"></a>
+  <a href="https://bun.sh"><img alt="Bun 1.4.5" src="https://img.shields.io/badge/bun-1.4.5-f9f1de.svg"></a>
   <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white">
 </p>
 
@@ -63,7 +63,7 @@ télémétrie.
 | **Cantine et actualités** | Menus et publications de l'établissement |
 
 Tout ce qui a été lu reste consultable hors ligne : le cache s'affiche avant le
-réseau, avec son âge et un bouton pour réessayer. Quatre palettes, en clair et
+réseau, avec son âge et un bouton pour réessayer. Cinq palettes, en clair et
 en sombre.
 
 ## Démarrer
@@ -106,7 +106,7 @@ et la clé.
 
 ### Développer
 
-Prérequis : **Bun 1.4.4** ; **JDK 17–21** et **SDK Android 37** ; **`kotlinc`**
+Prérequis : **Bun 1.4.5** ; **JDK 17–21** et **SDK Android 37** ; **`kotlinc`**
 et un `java` dans le `PATH` pour la parité TS ↔ Kotlin.
 
 ```bash

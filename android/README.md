@@ -7,8 +7,15 @@ device-only) ; le seul hôte choisi à l'exécution est le scraper de manuels
 (allowlist `core/ServerConfig`, jamais en dur), pas de WebView distante. Voir
 `docs/architecture/INVARIANTS.md` (I1) et `core/ServerConfig`.
 
-Modules : `app/` (Activity, WebView + pont natif), `core/` (config allowlist +
-logique pure), `data/` (session + dépôts locaux), `pronote/` (client direct).
+## Structure
+
+| Module | Rôle |
+|---|---|
+| `app/` | Activity, WebView, pont natif et assets web |
+| `core/` | Config allowlist et logique pure, sans I/O |
+| `data/` | Session, cache hors-ligne, dépôts, parsing des payloads et purge |
+| `pronote/` | Client direct, parsing JSON et corps bornés |
+
 L'interface est l'app React de `web/`, construite par Vite dans
 `app/src/main/assets/web/` et servie par la WebView (ADR-004). Aucun module
 Compose : `android/ui/` est supprimé.
@@ -216,6 +223,6 @@ make updateApkToPhone   # construit l'APK debug et l'installe (données conserv�
 make buildRelApk   # APK release signé, clé hors repo requise (échec sans clé #919)
 ```
 
-`make check` compile réellement Kotlin si JDK 17–21 et SDK Android 37 sont
-présents ; sinon il signale explicitement le skip. La clé release reste hors
-dépôt et aucun secret n'entre dans le build.
+`make check` EXIGE la compilation Kotlin réelle : sans JDK 17–21 et SDK
+Android 37 le gate ÉCHOUE (`ALLOW_SKIP_ANDROID=1` explicite hors merge). La clé
+release reste hors dépôt et aucun secret n'entre dans le build.
