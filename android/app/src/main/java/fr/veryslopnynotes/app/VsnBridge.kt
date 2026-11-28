@@ -73,6 +73,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
@@ -194,18 +195,23 @@ class VsnBridge(
     } catch (_: Exception) {
         InMemoryCacheStore()
     }
-    private val sessions = SessionStores.get(ctx)
+    // Le constructeur du pont tourne sur le fil principal AVANT le premier
+    // chargement de la WebView. Les deux stores chiffrés ouvrent le Keystore
+    // (MasterKey + déchiffrement des préférences) : construits au PREMIER appel
+    // du pont (fil d'exécution dédié), jamais dans ce constructeur.
+    internal val sessions by lazy { SessionStores.get(ctx).also { logStorageHealth() } }
     internal val repo = SyncedRepository(cacheStore)
     internal val assignments = AssignmentsRepository(cacheStore)
     internal val discussions = DiscussionsRepository(cacheStore)
     internal val profileRepo = ProfileRepository()
-    internal val accounts = AccountStore(ctx, sessions)
-    internal val llmKeys = LlmKeys.get(ctx)
+    internal val accounts by lazy { AccountStore(ctx, sessions) }
+    internal val llmKeys by lazy { LlmKeys.get(ctx).also { logStorageHealth() } }
     /** PRV-04 : consentement IA persistant, porte d'entrée de TOUT appel. */
     internal val aiConsent = AiConsentStore(ctx)
     /** #855 : dernier échec borné et aperçu figé du diagnostic de support. */
     internal val diagnosticState = DiagnosticState()
     internal val diagnosticPreview = DiagnosticPreviewStore()
+    private val storageHealthLogged = AtomicBoolean(false)
 
     // #401 : l'échec du Keystore est DIT, ici (le pont), pas dans les stores :
     // le store tient le secret, la règle du dépôt est « jamais de log à côté
@@ -215,9 +221,7 @@ class VsnBridge(
         // Cooldown PERSISTANT : après un 429/G=25, un redémarrage ne doit pas
         // relancer une requête avant la fin de la fenêtre.
         ClientQueue.attachCooldown(FileCooldownStore(File(ctx.filesDir, "school-cooldown")))
-        if (SecureStorage.health() == StoreHealth.UNAVAILABLE) {
-            Log.w(TAG, "Stockage chiffré indisponible : les identifiants vivent en mémoire, ils ne sont pas conservés.")
-        }
+        logStorageHealth()
         // #397 : le signal « session morte » a enfin un ABONNÉ — l'app. Il
         // répare par le chemin EXISTANT (`PairingRepository.logoutBlocking()` :
         // session invalidée ET cache purgé, sous le verrou de session) puis
@@ -267,8 +271,9 @@ class VsnBridge(
         )
     }
 
-    private val pairing =
+    private val pairing by lazy {
         PairingRepository(sessions, cacheStore, accountRecorder = accounts, purge = accountPurge)
+    }
 
     internal val revisions: RevisionKv? = try {
         FileRevisionStore(File(File(ctx.filesDir, "offline"), "revisions"))
@@ -747,6 +752,21 @@ class VsnBridge(
         // session : un Keystore mort est un état dégradé (repli mémoire), pas
         // un silence — l'interface doit pouvoir le dire à l'utilisateur.
         return response.put("storage", storageState())
+    }
+
+    /**
+     * L'état dégradé est journalisé UNE fois, après la construction paresseuse
+     * du premier store chiffré (le Keystore ne répond qu'à ce moment-là).
+     */
+    private fun logStorageHealth() {
+        if (SecureStorage.health() == StoreHealth.UNAVAILABLE) {
+            if (storageHealthLogged.compareAndSet(false, true)) {
+                Log.w(
+                    TAG,
+                    "Stockage chiffré indisponible : les identifiants vivent en mémoire, ils ne sont pas conservés.",
+                )
+            }
+        }
     }
 
     /**
