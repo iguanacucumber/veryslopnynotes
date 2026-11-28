@@ -402,6 +402,30 @@ describe("#526 — identifiants refusés, page de connexion jamais ingérée", (
     expect(page.text).toBe("Fractions : élève");
   });
 
+  test("le texte borné est le préfixe exact du texte complet", async () => {
+    const html =
+      "<html><body><div class='lls-new-viewer-document-root'>" +
+      "Fractions &eacute;l&egrave;ve &nbsp; un demi, un quart. ".repeat(2_000) +
+      "</div></body></html>";
+    const full = await extractHtml(html);
+    const bounded = await extractHtml(html, { maxTextChars: 4_000 });
+    expect(full.text.length).toBeGreaterThan(4_000);
+    // La borne ne doit pas trancher une entité ni décaler le préfixe rendu :
+    // l'extrait est celui qu'aurait produit la normalisation complète.
+    expect(bounded.text).toBe(full.text.slice(0, 4_000));
+  });
+
+  test("un sommaire ne rend aucun texte mais garde titre et état initial", async () => {
+    const html =
+      "<html><head><title>Sommaire</title></head><body><p>" +
+      "x".repeat(50_000) +
+      "</p><script id='id-initial-state'>window.__PRELOADED_STATE__ = {};</script></body></html>";
+    const extracted = await extractHtml(html, { maxTextChars: 0 });
+    expect(extracted.text).toBe("");
+    expect(extracted.title).toBe("Sommaire");
+    expect(extracted.initialState).toContain("__PRELOADED_STATE__");
+  });
+
   test("la détection : un champ mot de passe = page de connexion, un manuel = non", async () => {
     expect(await isLoginPage(LOGIN_HTML)).toBe(true);
     expect(await isLoginPage(MANUAL_HTML)).toBe(false);
