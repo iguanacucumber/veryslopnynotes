@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   NavLink,
   Outlet,
@@ -6,8 +6,9 @@ import {
   useNavigate,
   useNavigationType,
 } from "react-router-dom";
-import { useApp } from "./AppContext";
+import { useApp, usePartial } from "./AppContext";
 import { bridge } from "../bridge/client";
+import { isBusy, subscribeBusy } from "../lib/busy";
 import { Avatar } from "./components";
 import { GlassBackdrop } from "./GlassBackdrop";
 import { HomeWallpaper } from "./HomeWallpaper";
@@ -72,6 +73,34 @@ export function metaFor(pathname: string): RouteMeta {
   );
 }
 
+/** Le spinner suit le compteur de lectures sans abonner la coquille entière :
+ *  un début/fin de lecture ne re-rend que ce bouton. */
+function RefreshButton({ large, onRefresh }: { large: boolean; onRefresh: () => void }) {
+  const busy = useSyncExternalStore(subscribeBusy, isBusy, isBusy);
+  return (
+    <button
+      type="button"
+      className={`icon-btn${busy ? " icon-btn--spin" : ""}`}
+      aria-label="Actualiser"
+      aria-busy={busy}
+      onClick={onRefresh}
+    >
+      <IconRefresh size={large ? 26 : 24} />
+    </button>
+  );
+}
+
+/** Bandeau des lectures partielles : seul ce nœud suit le drapeau. */
+function PartialNotice() {
+  const partial = usePartial();
+  if (!partial) return null;
+  return (
+    <p className="partial-notice" role="status">
+      Certaines informations n’ont pas pu être lues : l’affichage est partiel.
+    </p>
+  );
+}
+
 const TABS = [
   { to: "/", label: "Accueil", Icon: IconHome },
   { to: "/calendar", label: "Cours", Icon: IconCalendar },
@@ -85,7 +114,7 @@ export function Shell() {
   const navigationType = useNavigationType();
   const navigate = useNavigate();
   const go = useViewNavigate();
-  const { refresh, refreshTick, busy, notify, authLost, sessionClosed, scheme, partial } = useApp();
+  const { refresh, refreshTick, notify, authLost, sessionClosed, scheme } = useApp();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -259,15 +288,7 @@ export function Shell() {
             ) : null}
           </div>
           <div className="topbar__actions">
-            <button
-              type="button"
-              className={`icon-btn${busy ? " icon-btn--spin" : ""}`}
-              aria-label="Actualiser"
-              aria-busy={busy}
-              onClick={refresh}
-            >
-              <IconRefresh size={isHome ? 26 : 24} />
-            </button>
+            <RefreshButton large={isHome} onRefresh={refresh} />
             {isHome ? (
               <button
                 type="button"
@@ -292,11 +313,7 @@ export function Shell() {
       </header>
 
       <main id="main" tabIndex={-1} className={isHome ? "main main--home" : "main"}>
-        {partial ? (
-          <p className="partial-notice" role="status">
-            Certaines informations n’ont pas pu être lues : l’affichage est partiel.
-          </p>
-        ) : null}
+        <PartialNotice />
         <Suspense fallback={<RouteFallback />}>
           <Outlet />
         </Suspense>
