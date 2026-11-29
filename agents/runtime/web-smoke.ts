@@ -129,6 +129,22 @@ try {
       timeout: DELAI_NAVIGATION_MS,
     });
     await page.locator("h1, h2, strong").first().waitFor({ timeout: DELAI_UI_MS });
+    // Une route différée (React.lazy) n'est pas encore rendue quand la
+    // coquille l'est : `main` garde l'écran précédent masqué (`display:none`)
+    // ou le repli « Chargement… », et le DOM est silencieux pendant le
+    // téléchargement. Juger ici contrôlerait la coquille, pas l'écran.
+    await page
+      .waitForFunction(
+        () => {
+          const main = document.querySelector("main");
+          if (!main || main.innerText.trim() === "") return false;
+          return !main.querySelector('[aria-busy="true"]');
+        },
+        null,
+        { timeout: DELAI_UI_MS },
+      )
+      .catch(() => undefined);
+    await page.waitForLoadState("networkidle", { timeout: DELAI_UI_MS }).catch(() => undefined);
     // Attendre la fin des spinners, sinon la preuve montre un état transitoire.
     await page
       .waitForFunction(() => !document.querySelector(".spinner"), null, { timeout: DELAI_UI_MS })
