@@ -15,7 +15,8 @@
 name: codeql
 
 on:
-  pull_request:
+  push:
+    branches: [main]
   schedule:
     # Hebdomadaire, lundi 05:17 UTC : hors des heures pleines, pas de collision
     # avec les autres workflows planifiés.

@@ -21,11 +21,11 @@ Une loi ne change que par ADR. Une PR qui la viole est refusée.
 5. **Incident.** Même échec trois fois ⇒ issue incident.
 6. **Livraison par défaut.** Revue et gate vert ⇒ committer, pousser, PR, merger sur `main` sans attendre. Jamais de push direct sur `main`. Échec de push/merge : signalé, jamais masqué.
 
-`make check-fast` saute `android-compile` et `audit` (parité `kotlinc`, durée variable) : pas une preuve avant PR. Voir [`BUILD.md`](docs/architecture/BUILD.md).
+`make check-fast` saute `android-compile` (parité `kotlinc`, durée variable) : pas une preuve avant PR. L'audit Bun est un job CI séparé (`audit.yml`). Voir [`BUILD.md`](docs/architecture/BUILD.md).
 
 ## Gate et invariants
 
-- `make check` = gate de merge (Kotlin + Lint, parité TS ↔ Kotlin, scans d'archi, contrats, `bun audit`) ; la CI rejoue exactement ce gate.
+- `make check` = gate de merge (Kotlin + Lint, parité TS ↔ Kotlin, scans d'archi, contrats) ; la CI rejoue exactement ce gate. L'audit des dépendances est un job CI séparé (`audit.yml`), hors gate.
 - Le registre est un INDEX ([`docs/architecture/INVARIANTS.md`](docs/architecture/INVARIANTS.md)) ; le détail vit par thème dans [`docs/architecture/invariants/`](docs/architecture/invariants/). Tâche → entrée : [`docs/CONTEXT.md`](docs/CONTEXT.md) ; format, budget de 120 mots, ajout et retrait : `OPERATING.md`.
 - Comportement et types d'abord ; un scan de source est un dernier recours.
 - Budgets de lecture et références `I<n>` vérifiés par `tests/architecture/docs.test.ts`.

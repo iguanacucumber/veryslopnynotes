@@ -640,7 +640,7 @@ describe("commandes citées", () => {
 describe("check-fast", () => {
   const recipe =
     /^check-fast:(?: ## [^\n]*)?\n\tCHECK_HARNESS=1 CHECK_TARGETS="([^"]+)"/m.exec(MAKEFILE)?.[1]?.split(" ") ?? [];
-  const skipped = ["android-compile", "audit"];
+  const skipped = ["android-compile"];
 
   test("saute exactement les étapes Kotlin et réseau du gate", () => {
     // Ajouter une étape à DEFAULT_TARGETS sans l'ajouter ici la ferait

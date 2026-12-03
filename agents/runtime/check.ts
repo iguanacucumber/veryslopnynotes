@@ -1,4 +1,4 @@
-// check.ts — `make check` : les 9 étapes tournent EN MÊME TEMPS.
+// check.ts — `make check` : les 8 étapes tournent EN MÊME TEMPS.
 //
 // SOURCE UNIQUE : chaque étape est une cible du Makefile invoquée `make -s`,
 // jamais dupliquée ici (sinon `make unit` divergerait de `make check`). Ce
@@ -35,7 +35,6 @@ export const DEFAULT_TARGETS = [
   "architecture",
   "contracts",
   "lint",
-  "audit",
   "web-typecheck",
   "web-test",
 ];

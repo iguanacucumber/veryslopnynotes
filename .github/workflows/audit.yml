@@ -1,0 +1,35 @@
+# Audit des dépendances Bun, extrait du gate (ADR-012) : le gate reste
+# hermétique (sans réseau), l'audit tourne comme job CI à part. Même verdict
+# HIGH/CRITICAL bloquant qu'avant.
+name: audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+
+      # Pas de `bun install` : `bun audit` lit le lockfile, pas les paquets.
+      - name: Audit
+        run: bun audit --audit-level=high

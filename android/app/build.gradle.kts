@@ -135,20 +135,19 @@ android {
 // Le repli debug est retiré (#919) : toute tâche qui EMBALLE une release sans
 // clé custom échoue avant d'exécuter quoi que ce soit, en nommant le champ
 // manquant. `assembleRelease` et `bundleRelease` passent par ces tâches.
-gradle.taskGraph.whenReady {
-    val packagesRelease = allTasks.any {
-        it.name == "assembleRelease" ||
-            it.name == "bundleRelease" ||
-            it.name.startsWith("packageRelease")
-    }
-    if (packagesRelease && missingReleaseSigning.isNotEmpty()) {
-        throw GradleException(
-            "Release refusée : aucune clé de signature release complète. " +
-                "Manquant : ${missingReleaseSigning.joinToString(", ")}. " +
-                "Configurer release.storeFile, release.storePassword, release.keyAlias et " +
-                "release.keyPassword (ou STORE_FILE, STORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD), " +
-                "hors du dépôt. Aucun repli debug.",
-        )
+tasks.matching {
+    it.name == "assembleRelease" || it.name == "bundleRelease" || it.name.startsWith("packageRelease")
+}.configureEach {
+    doFirst {
+        if (missingReleaseSigning.isNotEmpty()) {
+            throw GradleException(
+                "Release refusée : aucune clé de signature release complète. " +
+                    "Manquant : ${missingReleaseSigning.joinToString(", ")}. " +
+                    "Configurer release.storeFile, release.storePassword, release.keyAlias et " +
+                    "release.keyPassword (ou STORE_FILE, STORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD), " +
+                    "hors du dépôt. Aucun repli debug.",
+            )
+        }
     }
 }
 
