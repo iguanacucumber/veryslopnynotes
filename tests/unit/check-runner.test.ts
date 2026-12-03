@@ -184,7 +184,7 @@ describe("check.ts : pilote de `make check`", () => {
     expect(r.out).toContain("lint");
   });
 
-  test("la liste du gate est EXACTEMENT les 9 étapes documentées", () => {
+  test("la liste du gate est EXACTEMENT les 8 étapes documentées", () => {
     // Un retrait d'étape est aussi grave qu'un ajout : le compte seul ne le
     // voyait pas (`DEFAULT_TARGETS.length`).
     expect(DEFAULT_TARGETS).toEqual([
@@ -194,7 +194,6 @@ describe("check.ts : pilote de `make check`", () => {
       "architecture",
       "contracts",
       "lint",
-      "audit",
       "web-typecheck",
       "web-test",
     ]);
@@ -216,14 +215,14 @@ describe("check.ts : pilote de `make check`", () => {
     const fast =
       /check-fast:(?: ## [^\n]*)?\n\tCHECK_HARNESS=1 CHECK_TARGETS="([^"]+)"/.exec(makefile)?.[1]?.split(" ") ?? [];
     expect([...fast].sort()).toEqual(
-      DEFAULT_TARGETS.filter((t) => t !== "android-compile" && t !== "audit").sort(),
+      DEFAULT_TARGETS.filter((t) => t !== "android-compile").sort(),
     );
     // Et la doc dit la même chose que la recette.
     expect(await Bun.file(join(ROOT, "AGENTS.md")).text()).toContain(
-      "saute `android-compile` et `audit`",
+      "saute `android-compile`",
     );
     expect(await Bun.file(join(ROOT, "docs", "architecture", "BUILD.md")).text()).toContain(
-      "Sans `android-compile` ni `audit`",
+      "Sans `android-compile`",
     );
     // Le GATE (la phase 1, `check-run`) : l'opt-in est VIDE, donc même un
     // shell qui exporterait CHECK_HARNESS=1 ne peut pas rétrécir le gate.

@@ -25,8 +25,9 @@ describe("CI : CodeQL (#899)", () => {
     expect(WORKFLOW).toContain("github/codeql-action/analyze@");
   });
 
-  test("tourne sur chaque PR et une fois par semaine, jamais sur push", () => {
-    expect(on).toMatch(/^ {2}pull_request:$/m);
+  test("tourne sur main et une fois par semaine, jamais sur une PR", () => {
+    expect(on).toMatch(/^ {2}push:\n {4}branches: \[main\]$/m);
+    expect(on).not.toMatch(/^ {2}pull_request:$/m);
     const crons = [...on.matchAll(/^ {4}- cron: "([^"]+)"$/gm)].map((m) => m[1]!);
     expect(crons).toHaveLength(1);
     const fields = crons[0]!.split(/\s+/);
@@ -34,7 +35,6 @@ describe("CI : CodeQL (#899)", () => {
     expect(fields[2]).toBe("*");
     expect(fields[3]).toBe("*");
     expect(fields[4]).toMatch(/^[0-7]$/);
-    expect(on).not.toMatch(/^ {2}push:/m);
   });
 
   test("permissions minimales : lecture, plus security-events pour le SARIF", () => {

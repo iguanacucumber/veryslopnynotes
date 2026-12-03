@@ -4,7 +4,7 @@ Détail du `Makefile` et de `check.ts`.
 
 Protection de `main` et checks : voir `AGENTS.md`.
 
-## `make check` — le gate de merge (9 étapes)
+## `make check` — le gate de merge (8 étapes)
 
 Toutes les étapes tournent en parallèle (`check.ts`) ; seul goulot : le CPU.
 Chaque étape est une cible `make -s` : une recette, jamais dupliquée.
@@ -17,7 +17,6 @@ Chaque étape est une cible `make -s` : une recette, jamais dupliquée.
 | `architecture` | Construit le bundle Vite une fois, puis scans d'architecture + tests `tests/architecture` (hors `web.test.ts`, couvert par `web-test`). |
 | `contracts` | `bun test tests/contracts`. |
 | `lint` | `agents/runtime/check-secrets.ts` (scan anti-secrets). |
-| `audit` | `bun audit` (dépendances, réseau requis). |
 | `web-typecheck` | `tsc -p web/tsconfig.json`. |
 | `web-test` | `bun test tests/web` + architecture web, même filtre. |
 
@@ -48,9 +47,9 @@ l'empreinte des **sources de production**.
 
 ### `make check-fast`
 
-Sans `android-compile` ni `audit` (réseau), mais la parité TS ↔ Kotlin tourne
-si `kotlinc`/`java` sont là et `architecture` teste `buildWebUi` sur vrai
-Gradle : durée variable, jamais une preuve avant PR.
+Sans `android-compile` (l'audit Bun est un job CI séparé, `audit.yml`), mais la
+parité TS ↔ Kotlin tourne si `kotlinc`/`java` sont là et `architecture` teste
+`buildWebUi` sur vrai Gradle : durée variable, jamais une preuve avant PR.
 
 ## Politique anti-flake (#924)
 

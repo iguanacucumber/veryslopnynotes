@@ -28,7 +28,7 @@ check: check-run ## gate de merge : 9 étapes, sans version allégée
 	$(if $(wildcard $(GATE_STATUS)),,$(error gate NON EXÉCUTÉ : aucun statut — le gate n'a pas tourné))
 	$(if $(filter 0,$(shell cat $(GATE_STATUS))),,$(error gate ROUGE : code de sortie $(shell cat $(GATE_STATUS))))
 
-check-fast: ## boucle rapide : gate sans compilation Kotlin ni audit
+check-fast: ## boucle rapide : gate sans compilation Kotlin (audit = job CI séparé)
 	CHECK_HARNESS=1 CHECK_TARGETS="lint typecheck unit architecture contracts web-typecheck web-test" bun run agents/runtime/check.ts
 
 # Couverture (#895) : DEUX mesures, une exécution. Bun lit les lignes touchées
