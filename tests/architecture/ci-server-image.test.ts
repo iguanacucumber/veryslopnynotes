@@ -30,7 +30,9 @@ function step(name: string): string {
 describe("CI : image serveur (#920)", () => {
   test("le job construit le Dockerfile et scanne CETTE image", () => {
     const image = job("server-image");
-    expect(step("Image serveur")).toContain("docker build -t veryslopnynotes-server:scan -f Dockerfile.server .");
+    expect(step("Image serveur")).toContain("tags: veryslopnynotes-server:scan");
+    expect(step("Image serveur")).toContain("cache-from: type=gha");
+    expect(step("Image serveur")).toContain("load: true");
     const scan = step("Scan de l'image");
     expect(scan).toContain("veryslopnynotes-server:scan");
     expect(scan).toContain("--severity HIGH,CRITICAL");
