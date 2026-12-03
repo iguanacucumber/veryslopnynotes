@@ -20,7 +20,7 @@
 // MAKEFLAGS neutralisé : chaque étape est un `make` ENFANT, et `make -i` fait
 // IGNORER l'échec d'une recette — l'enfant rendrait une étape ROUGE verte.
 import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpus, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 // ponytail: racine en argument pour le test (fixture temporaire), défaut dépôt.
@@ -45,6 +45,22 @@ export interface Plan {
   refused: string | null;
 }
 
+/** Étapes concurrentes : jamais plus que de cœurs, pour ne pas affamer Gradle
+ *  (3 Go de heap) derrière trois pools `bun test`. Surchargeable pour les tests. */
+function resolveConcurrency(env: Record<string, string | undefined> = process.env): number {
+  const raw = Number(env["CHECK_CONCURRENCY"]);
+  if (Number.isInteger(raw) && raw > 0) return raw;
+  return Math.max(1, cpus().length);
+}
+
+/** Un hang (audit réseau, daemon Gradle) ne doit pas bloquer tout le gate : un
+ *  plafond tue l'étape et la marque ROUGE, il ne verdit rien. */
+function resolveTimeoutMs(env: Record<string, string | undefined> = process.env): number {
+  const raw = Number(env["CHECK_STEP_TIMEOUT_MS"]);
+  if (Number.isInteger(raw) && raw > 0) return raw;
+  return 15 * 60_000;
+}
+
 function resolveTargets(env: Record<string, string | undefined> = process.env): Plan {
   const raw = (env["CHECK_TARGETS"] ?? "").split(" ").filter(Boolean);
   if (raw.length === 0) return { targets: DEFAULT_TARGETS, refused: null };
@@ -58,6 +74,7 @@ interface Result {
   ms: number;
   stdout: string;
   stderr: string;
+  timedOut: boolean;
 }
 
 /** Environnement des make ENFANTS : `MAKEFLAGS` NEUTRALISÉ, sinon `make -i`
@@ -74,20 +91,56 @@ function childEnv(env: Record<string, string | undefined> = process.env): Record
   return out;
 }
 
-async function run(target: string): Promise<Result> {
+async function run(target: string, timeoutMs: number): Promise<Result> {
   const start = performance.now();
   const p = Bun.spawn(["make", "--no-print-directory", "-s", target], {
     cwd: ROOT,
     env: childEnv(),
     stdout: "pipe",
     stderr: "pipe",
+    // Groupe dédié : le plafond tue make ET ses petits-enfants (sh, sleep),
+    // sinon un `sleep` orphelin garde le pipe ouvert et bloque la sortie.
+    detached: true,
   });
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    try {
+      process.kill(-p.pid, "SIGKILL");
+    } catch {
+      p.kill("SIGKILL");
+    }
+  }, timeoutMs);
   const [stdout, stderr, code] = await Promise.all([
     new Response(p.stdout).text(),
     new Response(p.stderr).text(),
     p.exited,
   ]);
-  return { target, code, ms: performance.now() - start, stdout, stderr };
+  clearTimeout(timer);
+  return {
+    target,
+    code: timedOut ? 1 : (code ?? 1),
+    ms: performance.now() - start,
+    stdout,
+    stderr: timedOut ? `${stderr}\ncheck : étape TUÉE après ${seconds(timeoutMs)} (hang présumé)` : stderr,
+    timedOut,
+  };
+}
+
+/** Démarre les étapes dans l'ordre (la plus longue d'abord) sans dépasser
+ *  `concurrency` en vol : le résultat reste indexé par l'ordre d'entrée. */
+async function runPool(targets: string[], concurrency: number, timeoutMs: number): Promise<Result[]> {
+  const results: Result[] = new Array(targets.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      const i = next++;
+      if (i >= targets.length) return;
+      results[i] = await run(targets[i]!, timeoutMs);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, targets.length) }, worker));
+  return results;
 }
 
 function lastLine(out: string): string {
@@ -176,14 +229,14 @@ async function main(): Promise<void> {
 
   console.log(`check : ${TARGETS.length} étapes en parallèle`);
   const started = performance.now();
-  const results = await Promise.all(TARGETS.map(run));
+  const results = await runPool(TARGETS, resolveConcurrency(), resolveTimeoutMs());
 
   const failed: Result[] = [];
   for (const r of results) {
     const ok = r.code === 0;
     if (!ok) failed.push(r);
     const out = r.stdout + r.stderr;
-    console.log(`${ok ? "✔" : "✘"} ${label(r.target)} ${seconds(r.ms)}${ok ? summary(r) : ""}`);
+    console.log(`${ok ? "✔" : "✘"} ${label(r.target)} ${seconds(r.ms)}${r.timedOut ? " (TUÉE)" : ok ? summary(r) : ""}`);
     // Une étape verte ne montre que son résumé, sauf signal de niveau étape
     // (SKIP bruyant, repli offline→online). Une SEULE étape rouge détaille :
     // une régression partagée ferait 5 queues identiques pour la même cause.

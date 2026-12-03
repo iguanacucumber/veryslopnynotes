@@ -131,6 +131,14 @@ jobs:
             ~/.gradle/caches/9.9.2
           key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle.properties', 'android/build.gradle.kts', 'android/settings.gradle.kts', 'android/*/build.gradle.kts') }}
 
+      # Archives version-pinned par SHA à l'étape suivante : clé statique correcte.
+      - name: Cache SDK Android
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.android-sdk-ci
+          key: android-sdk-${{ runner.os }}-v1
+
       # SDK Android : même version que `compileSdk`/`buildToolsVersion` du
       # module app (`android/app/build.gradle.kts`). Installation DIRECTE des
       # archives versionnées (pas d'action tierce dans le chemin du gate :
@@ -144,9 +152,11 @@ jobs:
           # agent qui lit ce log n'a pas à payer 20 lignes de `curl`/`unzip`.
           # Seul le `ls` final (les dossiers VUS) reste hors du groupe.
           echo "::group::SDK Android (téléchargement + licences)"
-          sdk="$RUNNER_TEMP/android-sdk"
+          sdk="$HOME/.android-sdk-ci"
           base=https://dl.google.com/android/repository
           mkdir -p "$sdk/platforms" "$sdk/build-tools" "$RUNNER_TEMP/dl"
+          # Cache chaud : plateforme déjà extraite, on saute le téléchargement.
+          [ -x "$sdk/platforms/android-37.0/android.jar" ] || {
           curl -sSfL -o "$RUNNER_TEMP/dl/platform.zip" "$base/platform-37.0_r02.zip"
           curl -sSfL -o "$RUNNER_TEMP/dl/build-tools.zip" "$base/build-tools_r36_linux.zip"
           curl -sSfL -o "$RUNNER_TEMP/dl/platform-tools.zip" "$base/platform-tools_r37.0.1-linux.zip"
@@ -170,6 +180,7 @@ jobs:
           unzip -q "$RUNNER_TEMP/dl/platform-tools.zip" -d "$RUNNER_TEMP/dl/x-platform-tools"
           top=$(ls "$RUNNER_TEMP/dl/x-platform-tools")
           mv "$RUNNER_TEMP/dl/x-platform-tools/$top" "$sdk/platform-tools"
+          }
           # Licences acceptées (empreintes publiques) : sans elles, Gradle
           # refuse le SDK.
           mkdir -p "$sdk/licenses"

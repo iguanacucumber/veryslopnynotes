@@ -76,8 +76,8 @@ describe("CI : CodeQL (#899)", () => {
     const indulgentes = BODY.split(/\n\s*- name:/).filter((etape) =>
       etape.includes("continue-on-error"),
     );
-    expect(indulgentes).toHaveLength(1);
-    expect(indulgentes[0]).toContain("uses: actions/cache@");
+    expect(indulgentes).toHaveLength(2);
+    for (const etape of indulgentes) expect(etape).toContain("uses: actions/cache@");
     expect(CI).toMatch(/^name: gate$/m);
     expect(CI).toContain("make check");
   });

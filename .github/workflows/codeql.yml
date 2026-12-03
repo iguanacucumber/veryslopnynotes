@@ -78,15 +78,26 @@ jobs:
         with:
           bun-version: "1.4.5"
 
+      # Archives version-pinned par SHA à l'étape suivante : clé statique correcte.
+      - name: Cache SDK Android
+        if: matrix.language == 'java-kotlin'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.android-sdk-ci
+          key: android-sdk-${{ runner.os }}-v1
+
       # Mêmes archives et mêmes empreintes que le gate : la version analysée est
       # celle que compile la CI, pas celle de l'image du runner.
       - name: SDK Android
         if: matrix.language == 'java-kotlin'
         run: |
           set -euo pipefail
-          sdk="$RUNNER_TEMP/android-sdk"
+          sdk="$HOME/.android-sdk-ci"
           base=https://dl.google.com/android/repository
           mkdir -p "$sdk/platforms" "$sdk/build-tools" "$RUNNER_TEMP/dl"
+          # Cache chaud : plateforme déjà extraite, on saute le téléchargement.
+          [ -x "$sdk/platforms/android-37.0/android.jar" ] || {
           curl -sSfL -o "$RUNNER_TEMP/dl/platform.zip" "$base/platform-37.0_r02.zip"
           curl -sSfL -o "$RUNNER_TEMP/dl/build-tools.zip" "$base/build-tools_r36_linux.zip"
           curl -sSfL -o "$RUNNER_TEMP/dl/platform-tools.zip" "$base/platform-tools_r37.0.1-linux.zip"
@@ -101,6 +112,7 @@ jobs:
           mv "$RUNNER_TEMP/dl/x-build-tools/$(ls "$RUNNER_TEMP/dl/x-build-tools")" "$sdk/build-tools/36.0.0"
           unzip -q "$RUNNER_TEMP/dl/platform-tools.zip" -d "$RUNNER_TEMP/dl/x-platform-tools"
           mv "$RUNNER_TEMP/dl/x-platform-tools/$(ls "$RUNNER_TEMP/dl/x-platform-tools")" "$sdk/platform-tools"
+          }
           mkdir -p "$sdk/licenses"
           printf '\n24333f8a63b6825ea9c5514f83c2829b004d1fee\nd56f5187479451eabf01fb78af6dfcb131a6481e\n8933bad161af4178b1185d1a37fbf41ea5269c55\n' > "$sdk/licenses/android-sdk-license"
           printf '\n84831b9409646a918e30573bab4c9c91346d8abd\n' > "$sdk/licenses/android-sdk-preview-license"

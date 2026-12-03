@@ -143,6 +143,33 @@ describe("check.ts : pilote de `make check`", () => {
     }
   });
 
+  test("un hang est TUÉ et ROUGE (CHECK_STEP_TIMEOUT_MS)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "check-timeout-"));
+    try {
+      // `sleep` dépasse le plafond : l'étape doit être tuée, jamais attendue.
+      writeFileSync(join(dir, "Makefile"), "hang:\n\t@sleep 5\n");
+      const p = Bun.spawnSync(["bun", DRIVER, dir], {
+        cwd: ROOT,
+        env: {
+          ...process.env,
+          CHECK_HARNESS: "1",
+          CHECK_TARGETS: "hang",
+          CHECK_STEP_TIMEOUT_MS: "300",
+        },
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      const dec = new TextDecoder();
+      const out = dec.decode(p.stdout) + dec.decode(p.stderr);
+      expect(p.exitCode).toBe(1);
+      expect(out).toContain("✘ hang");
+      expect(out).toContain("TUÉE");
+      expect(out).toContain("check : ÉCHEC — hang");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   // #368 : le défaut qui faisait passer le gate en vert à tort.
   test("CHECK_TARGETS sans opt-in : refusé, les étapes par défaut s'imposent", () => {
     const r = plan({ CHECK_TARGETS: "lint" });
