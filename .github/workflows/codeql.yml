@@ -64,10 +64,9 @@ jobs:
 
       - name: JDK 17
         if: matrix.language == 'java-kotlin'
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
 
       # La configuration Gradle dérive la version des tags via le script partagé
       # (bun) : sans bun, la compile Kotlin échoue AVANT CodeQL. Pas de

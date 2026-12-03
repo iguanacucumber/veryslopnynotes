@@ -86,10 +86,9 @@ jobs:
           bun-version: "1.4.5"
 
       - name: JDK 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
 
       # Cache d'installation Bun : le dossier global est adressé par contenu,
       # la clé suit le lockfile. Une panne de cache ralentit, elle ne rougit pas.
@@ -360,10 +359,9 @@ jobs:
       # La parité exige le compilateur ÉPINGLÉ (I34) : sans lui, JaCoCo ne
       # verrait aucun code Kotlin et la mesure serait un faux zéro.
       - name: JDK 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
 
       - name: Cache compilateur Kotlin
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -521,10 +519,9 @@ jobs:
           bun-version: "1.4.5"
 
       - name: JDK 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
 
       # L'émulateur exige /dev/kvm. La règle udev est celle documentée par
       # l'action : sans elle, l'accélération est refusée et le boot traîne.
@@ -631,10 +628,9 @@ jobs:
           bun-version: "1.4.5"
 
       - name: JDK 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
 
       - name: KVM
         run: |

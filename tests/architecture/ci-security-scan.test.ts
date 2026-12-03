@@ -115,7 +115,7 @@ describe("CI : dépendances et conteneur (#908)", () => {
   });
 
   test("l'image scannée est celle construite dans le job", () => {
-    expect(step("Image serveur")).toContain("docker build -t veryslopnynotes-server:scan");
+    expect(step("Image serveur")).toContain("tags: veryslopnynotes-server:scan");
     const scan = step("Scan de l'image");
     expect(scan).toContain("veryslopnynotes-server:scan");
     // Une seule exemption, ciblée : le compilateur TS de développement.

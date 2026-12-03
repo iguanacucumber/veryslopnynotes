@@ -158,10 +158,20 @@ jobs:
 
       # L'image réellement livrable, pas seulement son Dockerfile. Le build est
       # fait ici : scanner une image d'un run précédent ne prouverait rien.
+      # Buildx + cache GHA : les couches (dont `playwright install chromium`) sont
+      # réutilisées d'un run à l'autre au lieu d'être refaites à froid.
+      - name: Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
       - name: Image serveur
-        run: |
-          set -euo pipefail
-          docker build -t veryslopnynotes-server:scan -f Dockerfile.server .
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./Dockerfile.server
+          tags: veryslopnynotes-server:scan
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       # `@typescript/typescript-linux-x64/lib/tsc` est un binaire Go de
       # développement, livré parce que l'image installe toutes les dépendances
