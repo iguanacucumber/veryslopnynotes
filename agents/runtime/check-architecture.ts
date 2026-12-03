@@ -66,7 +66,11 @@ export function listFiles(dir: string, out: string[] = []): string[] {
  *
  * `root` = racine du dépôt. `sousDossiers` = ce que cet invariant exige.
  */
-function repertoiresManquants(root: string, sousDossiers: string[]): string[] {
+function repertoiresManquants(
+  root: string,
+  sousDossiers: string[],
+  lister: (dir: string) => string[] = listFiles,
+): string[] {
   const manquants: string[] = [];
   for (const sous of sousDossiers) {
     const dir = join(root, sous);
@@ -74,7 +78,7 @@ function repertoiresManquants(root: string, sousDossiers: string[]): string[] {
       manquants.push(`${sous}/ : répertoire ABSENT (invariant non vérifiable)`);
       continue;
     }
-    if (listFiles(dir).length === 0) {
+    if (lister(dir).length === 0) {
       manquants.push(`${sous}/ : aucun fichier à vérifier (invariant non vérifiable)`);
     }
   }
@@ -121,13 +125,27 @@ export function moduleBoundaryErrors(root: string): string[] {
 
 /** Scan des invariants. `root` surchargeable pour les tests (fixture). */
 export function scanArchitecture(root: string = ROOT): string[] {
-  const androidFiles = listFiles(join(root, "android"));
-  const androidCoreFiles = listFiles(join(root, "android", "core"));
-  const serverFiles = listFiles(join(root, "server"));
-
   const fail: string[] = [];
   /** Fichiers illisibles : invariant non vérifiable, donc signalé, pas avalé. */
   const unreadable = new Set<string>();
+
+  /** Contenu `codeOnly` par chemin : lu et filtré UNE fois par scan, `null`
+   *  (illisible ou absent) mémorisé comme le reste. */
+  const codeCache = new Map<string, string | null>();
+  /** Listage par répertoire, partagé entre les passes du scan (mêmes fichiers). */
+  const dirCache = new Map<string, string[]>();
+  const listDir = (dir: string): string[] => {
+    let files = dirCache.get(dir);
+    if (files === undefined) {
+      files = listFiles(dir);
+      dirCache.set(dir, files);
+    }
+    return files;
+  };
+
+  const androidFiles = listDir(join(root, "android"));
+  const androidCoreFiles = listDir(join(root, "android", "core"));
+  const serverFiles = listDir(join(root, "server"));
 
   /** Bloc d'un invariant : libellé + chemins BORNÉS ; le verdict porte TOUS
    *  les chemins. */
@@ -138,14 +156,19 @@ export function scanArchitecture(root: string = ROOT): string[] {
     ].join("\n");
 
   /** Source sans commentaires, ou null si illisible. ENOENT = rien à vérifier ;
-   *  toute autre erreur (droits, EIO) = invariant non vérifiable → signalé. */
+   *  toute autre erreur (droits, EIO) = invariant non vérifiable → signalé.
+   *  Chaque chemin n'est lu qu'une fois par scan (cache). */
   const readCode = (file: string): string | null => {
+    if (codeCache.has(file)) return codeCache.get(file)!;
+    let code: string | null;
     try {
-      return codeOnly(readFileSync(file, "utf8"));
+      code = codeOnly(readFileSync(file, "utf8"));
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== "ENOENT") unreadable.add(file);
-      return null;
+      code = null;
     }
+    codeCache.set(file, code);
+    return code;
   };
 
   // I1 : seul `android/pronote/` parle Pronote ; le mot est interdit partout
@@ -181,7 +204,7 @@ export function scanArchitecture(root: string = ROOT): string[] {
   // transport ; le module direct déclare UN SEUL `Client` (ADR-003).
   const transports: string[] = [];
   for (const mod of ["app", "core", "data"]) {
-    for (const f of listFiles(join(root, "android", mod))) {
+    for (const f of listDir(join(root, "android", mod))) {
       if (!f.endsWith(".kt")) continue;
       const c = readCode(f);
       if (c !== null && /\b(HttpSession|CookieJar|ClientBase)\b/.test(c)) transports.push(f);
@@ -189,7 +212,7 @@ export function scanArchitecture(root: string = ROOT): string[] {
   }
   if (transports.length) fail.push(bloc("I2: transport direct hors pronote:", transports));
 
-  const clients = listFiles(join(root, "android", "pronote")).filter((f) => {
+  const clients = listDir(join(root, "android", "pronote")).filter((f) => {
     const c = readCode(f);
     return c !== null && /^(?:open )?class Client\(/m.test(c);
   });
@@ -206,7 +229,7 @@ export function scanArchitecture(root: string = ROOT): string[] {
   // I5 + I4 : LLM sans outils/réseau/secrets (I6/I7 = tests Android + review).
   // `android/data/OpenRouterLlm.kt` est hors scan : seul appel fournisseur
   // autorisé, testé par android-homework.test.ts.
-  const llmFiles = listFiles(join(root, "server/ai"));
+  const llmFiles = [...listDir(join(root, "server/ai"))];
   const ANDROID_AI = ["Untrusted.kt", "LlmGuard.kt", "AiPrompts.kt", "HomeworkAi.kt", "RevisionAi.kt", "Humanize.kt"].map(
     (f) => join(root, "android", "core", "src", "main", "java", "fr", "veryslopnynotes", "core", f),
   );
@@ -243,10 +266,10 @@ export function scanArchitecture(root: string = ROOT): string[] {
 
   // Rien à scanner = rien de vérifié : un répertoire renommé (ou une racine
   // vide) rendrait I1, I2 et I3 vacuement vrais.
-  const vides = repertoiresManquants(root, ["android", "server"]);
+  const vides = repertoiresManquants(root, ["android", "server"], listDir);
   for (const v of vides) fail.push(v);
   // I3 porte sur `android/core/` : un module vide = invariant non vérifiable.
-  const coreVide = repertoiresManquants(root, [join("android", "core")]);
+  const coreVide = repertoiresManquants(root, [join("android", "core")], listDir);
   for (const v of coreVide) fail.push(`I3: ${v}`);
 
   return fail;
